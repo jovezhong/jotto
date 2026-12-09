@@ -51,6 +51,8 @@ private struct ReadyScreen: View {
                     Circle().fill(Color.live).frame(width: 100, height: 100)
                 }
                 .buttonStyle(.plain)
+                // Double tap starts a recording, as it marks one once it's going.
+                .handGestureShortcut(.primaryAction)
                 .accessibilityLabel("Record")
 
                 Text("Tap to record")
