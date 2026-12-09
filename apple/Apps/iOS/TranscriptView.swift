@@ -50,6 +50,7 @@ struct TranscriptView: View {
     @State private var confirmDelete = false
     @State private var scrolledToStart = false
     @State private var pickingLanguages = false
+    @State private var trimming = false
     /// Where each paragraph starts and ends in the body, for scrolling to it.
     @State private var spans: [Tab: [Int: TranscriptBodyView.Span]] = [:]
     /// Where things are on screen, kept outside SwiftUI's state so that
@@ -188,6 +189,11 @@ struct TranscriptView: View {
         }
         .task(id: polls) { await poll() }
         .sheet(isPresented: $pickingLanguages) { LanguageView() }
+        .fullScreenCover(isPresented: $trimming) {
+            if let detail {
+                TrimView(detail: detail) { _, isNew in trimmed(isNew: isNew) }
+            }
+        }
         .onDisappear { player.stop() }
     }
 
@@ -232,6 +238,9 @@ struct TranscriptView: View {
             Spacer()
             Menu {
                 Button { renameRequests += 1 } label: { Label { Text("Rename") } icon: { Glyph.pen.image() } }
+                if detail != nil, LocalStore.shared.recordings[id].map(Trimmer.canTrim) == true {
+                    Button("Trim", systemImage: "scissors") { trimming = true }
+                }
                 if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported, Cloud.isOn || AppConfig.shared.usesQwen {
                     // Your own key's service, or Qwen3-ASR, hears the language itself.
                     Button("Transcribe again", systemImage: "arrow.clockwise") {
@@ -1088,6 +1097,22 @@ struct TranscriptView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Trimmed in place: the page and its audio afresh. Saved as new: back
+    /// to Days, where the new one sits right above this one.
+    private func trimmed(isNew: Bool) {
+        Task { await Library.shared.refresh() }
+        if isNew {
+            // Once the cover has gone, or the pop goes with it.
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                dismiss()
+            }
+            return
+        }
+        player.reset()
+        polls += 1
     }
 
     private func delete() async {

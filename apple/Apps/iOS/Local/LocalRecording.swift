@@ -56,6 +56,9 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     var places: [PlaceMark]?
     /// Recorded on this iPhone rather than the watch.
     var onPhone: Bool?
+    /// Saved from part of another recording (Trim → Save as New): when
+    /// that one started, so the timeline can say where this came from.
+    var trimmedFrom: Date?
 
     struct MarkedSection: Codable, Hashable {
         let start: Double

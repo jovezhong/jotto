@@ -206,6 +206,18 @@ enum HandedOn {
         return r.describedAt != nil || r.notifiedAt != nil || (r.polishedAt ?? .now) < Date.now.addingTimeInterval(-600)
     }
 
+    /// Counts a recording as already handed on wherever anything has
+    /// been: one saved from part of another, which went there already.
+    static func markHanded(_ id: String) {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("handedOn.") {
+            var seen = defaults.stringArray(forKey: key) ?? []
+            guard !seen.contains(id) else { continue }
+            seen.append(id)
+            defaults.set(seen, forKey: key)
+        }
+    }
+
     /// The ones not yet handed on to `destination`, oldest first, marked
     /// as handed on. The first time a destination is used, only the
     /// newest counts as new, not everything ever recorded.

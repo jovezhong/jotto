@@ -24,6 +24,8 @@ struct SessionSummary: Decodable, Identifiable, Hashable {
     var naming = false
     /// Where it was said: "Lumen Café", or "Lumen Café → Willow Park".
     var place: String? = nil
+    /// Saved from part of a recording that started then (Trim → Save as New).
+    var trimmedFrom: Date? = nil
 }
 
 struct SessionDetail: Decodable, Identifiable {

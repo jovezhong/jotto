@@ -1198,6 +1198,16 @@ extension Pipeline {
             try? FileManager.default.copyItem(at: source, to: destination)
             let duration = (try? AVAudioFile(forReading: destination)).map { Double($0.length) / $0.fileFormat.sampleRate } ?? 120
             segmentArrived(id, startedAt: startedAt, index: index, offset: offset, duration: duration)
+            // "000.m4a.txt" beside a part, lines of "start|end|text": what
+            // was said in it, for a simulator without the speech model.
+            if let said = try? String(contentsOf: URL(fileURLWithPath: source.path + ".txt"), encoding: .utf8) {
+                let phrases = said.split(separator: "\n").compactMap { line -> Phrase? in
+                    let f = line.split(separator: "|", maxSplits: 2)
+                    guard f.count == 3, let a = Double(f[0]), let b = Double(f[1]) else { return nil }
+                    return Phrase(start: a, end: min(b, duration), text: String(f[2]))
+                }
+                store.update(id, startedAt: startedAt) { $0.segments[index]?.phrases = phrases }
+            }
             offset += duration
         }
         // "15,30-45": a moment at 0:15, a section from 0:30 to 0:45.

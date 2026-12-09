@@ -979,6 +979,7 @@ struct TimelineRow: View {
         case let .formatting(done, total):
             VStack(alignment: .leading, spacing: 6) {
                 placeLine
+                trimLine
                 if let summary = entry.summary {
                     Text(summary)
                         .font(.summary)
@@ -994,6 +995,7 @@ struct TimelineRow: View {
         case .naming:
             VStack(alignment: .leading, spacing: 6) {
                 placeLine
+                trimLine
                 Text("Writing a title and summary")
                     .font(.metaSmall)
                     .foregroundStyle(Color.jText3)
@@ -1001,6 +1003,7 @@ struct TimelineRow: View {
         case .done:
             VStack(alignment: .leading, spacing: 6) {
                 placeLine
+                trimLine
                 if let summary = entry.summary {
                     Text(summary)
                         .font(.summary)
@@ -1014,6 +1017,23 @@ struct TimelineRow: View {
                         .foregroundStyle(Color.jText3)
                 }
             }
+        }
+    }
+
+    /// A recording saved from part of another one says which, so the two
+    /// rows (same title, one right above the other) tell apart.
+    @ViewBuilder
+    private var trimLine: some View {
+        if let from = entry.trimmedFrom {
+            HStack(spacing: 4) {
+                Image(systemName: "scissors")
+                    .font(.system(size: 11, weight: .medium))
+                Text("Trimmed from the \(Format.time(from)) recording")
+                    .font(.meta)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color.jText3)
+            .padding(.top, -2)
         }
     }
 
@@ -1059,6 +1079,7 @@ struct TimelineRow: View {
         var parts = [entry.title, Format.time(entry.startedAt)]
         if let length = entry.length { parts.append(Format.length(length)) }
         if let place = entry.place, entry.state != .live { parts.append(place) }
+        if let from = entry.trimmedFrom { parts.append("Trimmed from the \(Format.time(from)) recording") }
         switch entry.state {
         case .live: parts.append("Recording")
         case .processing: parts.append("Processing")

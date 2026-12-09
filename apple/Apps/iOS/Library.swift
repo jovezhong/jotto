@@ -37,6 +37,8 @@ struct TimelineEntry: Identifiable, Hashable {
     var highlights = 0
     /// Where it was said, once it's done (`Places.label`).
     var place: String? = nil
+    /// Saved from part of the recording that started then.
+    var trimmedFrom: Date? = nil
 
     var length: TimeInterval? { endedAt.map { $0.timeIntervalSince(startedAt) } }
 }
@@ -134,7 +136,7 @@ final class Library {
             id: s.id, startedAt: s.startedAt, endedAt: s.endedAt, status: s.status, title: title,
             summary: s.summary, segmentCount: s.segmentCount, missingSegments: s.missingSegments,
             segmentsDone: s.segmentsDone, segmentsReceived: s.segmentsReceived, lastLine: s.lastLine,
-            highlights: s.highlights, place: s.place)
+            highlights: s.highlights, place: s.place, trimmedFrom: s.trimmedFrom)
     }
 
     func remove(_ id: String) {
@@ -203,7 +205,8 @@ final class Library {
             lastLine: s.lastLine,
             missing: s.missingSegments ?? 0,
             highlights: s.highlights ?? 0,
-            place: s.place
+            place: s.place,
+            trimmedFrom: s.trimmedFrom
         )
     }
 

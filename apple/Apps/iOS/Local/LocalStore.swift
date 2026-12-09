@@ -53,7 +53,8 @@ final class LocalStore {
                 highlights: r.marks.count + (r.sections?.count ?? 0),
                 formatting: Pipeline.shared.tidyProgress(r),
                 naming: Pipeline.shared.describingNow == r.id,
-                place: Places.label(r.places)
+                place: Places.label(r.places),
+                trimmedFrom: r.trimmedFrom
             )
         }
     }

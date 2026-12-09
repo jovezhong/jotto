@@ -91,6 +91,21 @@ final class RecordingPlayer {
         }.value
     }
 
+    /// The recording changed under it (trimmed): load it afresh next time.
+    func reset() {
+        stop()
+        if let timeObserver { player?.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        timeObserver = nil
+        endObserver = nil
+        player = nil
+        loadedFor = nil
+        availability = .loading
+        time = 0
+        duration = 0
+        levels = []
+    }
+
     func toggle() {
         guard let player else { return }
         if isPlaying {
@@ -161,7 +176,7 @@ final class RecordingPlayer {
     }
 
     /// Peak per bar across all segment files. Gaps between segments stay at 0.
-    nonisolated private static func waveform(files: [(url: URL, offset: Double)], total: Double, bars: Int) -> [Float] {
+    nonisolated static func waveform(files: [(url: URL, offset: Double)], total: Double, bars: Int) -> [Float] {
         guard total > 0 else { return [] }
         var peaks = [Float](repeating: 0, count: bars)
         for (url, offset) in files {
