@@ -36,6 +36,11 @@ struct SettingsView: View {
                     .padding(.top, 16)
 
                 CardSection("While you record", inset: 56) {
+                    if inbox.watchApp != .noWatch || Inbox.debugHardware != nil {
+                        NavigationLink(value: Route.startRecording) {
+                            CardRow("Start recording", icon: "applewatch", value: WatchWays.of(inbox.watchHardware).label)
+                        }
+                    }
                     NavigationLink(value: Route.highlights) {
                         CardRow("Highlights", icon: "star", value: "\(config.momentBefore) s · \(config.momentAfter) s")
                     }

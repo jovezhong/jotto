@@ -205,6 +205,27 @@ private struct Reply: @unchecked Sendable {
     let send: ([String: Any]) -> Void
 }
 
+extension WatchTransfer {
+    /// This watch's model ("Watch7,5"), so the iPhone's Settings can say
+    /// which ways of starting it has: an Action Button, double tap.
+    nonisolated static var hardware: String {
+        #if targetEnvironment(simulator)
+        if let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return model }
+        #endif
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+
+    nonisolated private static func shareHardware(_ session: WCSession) {
+        let model = hardware
+        guard session.applicationContext["hardware"] as? String != model else { return }
+        try? session.updateApplicationContext(["hardware": model])
+    }
+}
+
 extension WatchTransfer: WCSessionDelegate {
     nonisolated func session(
         _ session: WCSession,
@@ -213,6 +234,7 @@ extension WatchTransfer: WCSessionDelegate {
     ) {
         SpikeLog.shared.log("wc_activated", "state=\(activationState.rawValue) \(error?.localizedDescription ?? "")")
         let sent = History.parse(session.receivedApplicationContext)
+        if activationState == .activated { Self.shareHardware(session) }
         Task { @MainActor in
             self.refreshPending()
             History.shared.phoneSent(sent)

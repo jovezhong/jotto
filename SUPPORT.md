@@ -19,6 +19,12 @@ The first time, your iPhone downloads Apple's speech model for your language, an
 **How do I stop a recording?**
 Hold the orange dot for a second. A tap alone doesn't stop it, so a brush of the sleeve can't end a recording.
 
+**Can I start recording without opening jotto?**
+On Apple Watch Ultra, set the Action Button to jotto: on the watch, open Settings → Action Button → Action, choose jotto, then Record or Mark. A press then starts a recording, and a press while recording marks a moment. On Series 9 and later (and Ultra 2 and later), double tap does the same while jotto is on screen. On any watch, you can add jotto to your watch face or Smart Stack, or say "Record with jotto". Settings → Start recording on your iPhone shows the ways your watch has.
+
+**Can I cut the start or end off a recording?**
+Open the recording, tap ⋯ → Trim, and drag the two edges in. The first and last thing kept show underneath, with the line cut off next to each. Done asks whether to trim that recording for good, or keep it whole and save the part in between as a new recording. The transcript, highlights and places move with the cut. Trimming needs the recording's audio, so do it while jotto still keeps it (Settings → Keep audio); after that only the text is trimmed.
+
 **My recordings have a time for a name instead of a title.**
 Titles and the tidier formatting are written by Apple Intelligence on your iPhone. Where it isn't available or is turned off, jotto names a recording by its time and cleans the text up by rule. You can rename any recording by tapping its title.
 

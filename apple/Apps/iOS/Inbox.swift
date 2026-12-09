@@ -26,6 +26,20 @@ final class Inbox: NSObject {
     enum WatchApp { case unknown, noWatch, notInstalled, installed }
     private(set) var watchApp = WatchApp.unknown
 
+    /// The paired watch's model ("Watch7,5"), as jotto on it last said.
+    private(set) var watchHardware: String? = Inbox.debugHardware ?? UserDefaults.standard.string(forKey: "watchHardware") {
+        didSet { UserDefaults.standard.set(watchHardware, forKey: "watchHardware") }
+    }
+
+    /// Simulator screenshots: `SIMCTL_CHILD_JOTTO_WATCH_HARDWARE=Watch7,5`.
+    static var debugHardware: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["JOTTO_WATCH_HARDWARE"]
+        #else
+        nil
+        #endif
+    }
+
     /// Not Documents/Inbox: that one belongs to the system (files handed
     /// to the app, WatchConnectivity's own store), and an app can't write
     /// there on a device, so the log and the watch's files never landed.
@@ -188,11 +202,19 @@ extension Inbox: WCSessionDelegate {
         let status = error?.localizedDescription
             ?? (session.isPaired ? (session.isWatchAppInstalled ? "watch app installed" : "watch app not installed") : "no paired watch")
         let app = Self.watchApp(session, activated: activationState == .activated)
+        let hardware = session.receivedApplicationContext["hardware"] as? String
         Task { @MainActor in
             self.watchStatus = status
             self.watchApp = app
+            if let hardware, Self.debugHardware == nil { self.watchHardware = hardware }
             self.syncHistory()
         }
+    }
+
+    /// jotto on the watch says which watch it is.
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        guard let hardware = context["hardware"] as? String else { return }
+        Task { @MainActor in if Self.debugHardware == nil { self.watchHardware = hardware } }
     }
 
     /// A watch was paired or unpaired, or jotto installed on it or removed.
