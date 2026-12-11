@@ -16,6 +16,8 @@ struct TrimView: View {
     @State private var levels: [Float] = []
     @State private var said: [Paragraphs.Utterance] = []
     @State private var asking = false
+    /// Picked in the drawer: save as new (true) or trim this one (false).
+    @State private var choice: Bool?
     @State private var working = false
     @State private var error: String?
     @State private var player = RecordingPlayer()
@@ -67,12 +69,17 @@ struct TrimView: View {
         }
         .background(Color.jBg)
         .overlay(alignment: .bottom) { previewBar }
-        .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
-            Button("Trim This Recording", role: .destructive) { run(asNew: false) }
-            Button("Save as New Recording") { run(asNew: true) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Trim changes this recording for good. Save as New keeps it whole and adds the \(Format.clock(end - start)) in between as a recording of its own.")
+        .drawer(isPresented: $asking) {
+            TrimChoice(start: start, end: end, total: total) { asNew in
+                choice = asNew
+            }
+        }
+        // Run once the drawer is down, so finishing never races its slide.
+        .onChange(of: asking) { _, now in
+            if !now, let asNew = choice {
+                choice = nil
+                run(asNew: asNew)
+            }
         }
         .alert("Couldn't trim it", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
@@ -111,24 +118,27 @@ struct TrimView: View {
         .frame(height: 52)
     }
 
+    /// The recording's own title, with when it was made above it and what
+    /// the edges keep under it. The screen says what it does by itself.
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(detail.title ?? Format.provisionalTitle(detail.startedAt)) · \(Format.weekdayDayMonth(detail.startedAt)) · \(Format.time(detail.startedAt))")
+            Text("\(Format.weekdayDayMonth(detail.startedAt)) · \(Format.time(detail.startedAt))")
                 .font(.meta)
                 .foregroundStyle(Color.jText3)
-                .lineLimit(1)
                 .padding(.top, 12)
-            Text("Trim")
-                .font(.transcriptTitle)
-                .tracking(-0.68)
+            Text(detail.title ?? Format.provisionalTitle(detail.startedAt))
+                .font(.scaled(28, .bold, relativeTo: .title1))
+                .tracking(-0.5)
                 .foregroundStyle(Color.jText)
+                .lineLimit(2)
                 .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel("Trim \(detail.title ?? Format.provisionalTitle(detail.startedAt))")
             (Text(Format.clock(end - start)).foregroundStyle(Color.jText)
                 + Text(" kept of \(Format.clock(total))").foregroundStyle(Color.jText3))
                 .font(.scaled(17, .semibold, relativeTo: .body).monospacedDigit())
                 .contentTransition(.numericText())
-                .padding(.top, 6)
+                .padding(.top, 8)
         }
     }
 
@@ -215,14 +225,6 @@ struct TrimView: View {
         (detail.highlights ?? []).filter { $0.at < start || $0.at > end }.count
     }
 
-    private var question: String {
-        let head = start, tail = total - end
-        if head > 0.5, tail > 0.5 {
-            return "Cut \(Format.clock(head)) from the start and \(Format.clock(tail)) from the end?"
-        }
-        return head > 0.5 ? "Cut \(Format.clock(head)) from the start?" : "Cut \(Format.clock(tail)) from the end?"
-    }
-
     private func mid(_ u: Paragraphs.Utterance) -> Double { (u.start + u.end) / 2 }
 
     private func play(_ which: Int, from: Double) {
@@ -265,6 +267,103 @@ struct TrimView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+/// Done's question, as a drawer: how much is kept, a strip of where it
+/// sits in the whole, and the two things to do with it, each saying what
+/// happens to the original.
+private struct TrimChoice: View {
+    let start: Double
+    let end: Double
+    let total: Double
+    let pick: (_ asNew: Bool) -> Void
+
+    @Environment(\.closeDrawer) private var closeDrawer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep \(Format.clock(end - start))")
+                        .font(.sheetTitle)
+                        .tracking(-0.48)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.jText)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(cut)
+                        .font(.meta)
+                        .foregroundStyle(Color.jText3)
+                }
+                Spacer()
+                CircleIconButton(glyph: .close, label: "Cancel", fill: .jSheetFill) { closeDrawer?() }
+            }
+
+            strip
+                .padding(.top, 18)
+
+            VStack(spacing: 8) {
+                option("Save as New Recording", "The \(Format.clock(total)) original stays as it is",
+                       symbol: "plus.square.on.square", asNew: true)
+                option("Trim This Recording", "What's cut is deleted for good",
+                       symbol: "scissors", asNew: false, destructive: true)
+            }
+            .padding(.top, 22)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private var cut: String {
+        let head = start, tail = total - end
+        if head > 0.5, tail > 0.5 { return "Cuts \(Format.clock(head)) from the start, \(Format.clock(tail)) from the end" }
+        return head > 0.5 ? "Cuts \(Format.clock(head)) from the start" : "Cuts \(Format.clock(tail)) from the end"
+    }
+
+    /// The whole recording as a thin bar, the part kept in ink.
+    private var strip: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, t = max(total, 0.001)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.jSheetFill)
+                Capsule().fill(Color.jText)
+                    .frame(width: max(6, w * CGFloat((end - start) / t)))
+                    .offset(x: w * CGFloat(start / t))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+
+    private func option(_ title: String, _ detail: String, symbol: String, asNew: Bool, destructive: Bool = false) -> some View {
+        Button {
+            pick(asNew)
+            closeDrawer?()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(destructive ? Color.jDestructive : Color.jText)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.rowTitle)
+                        .foregroundStyle(destructive ? Color.jDestructive : Color.jText)
+                    Text(detail)
+                        .font(.metaSmall)
+                        .foregroundStyle(Color.jText3)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.jSheetFill, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(detail)
     }
 }
 

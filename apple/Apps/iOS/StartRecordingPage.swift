@@ -52,15 +52,6 @@ struct StartRecordingPage: View {
                 figure
                     .padding(.top, 24)
 
-                HStack(spacing: 8) {
-                    press("Before you record", "Starts") {
-                        Circle().fill(Color.jLive).frame(width: 8, height: 8)
-                    }
-                    press("While recording", "Marks") {
-                        GlyphView(glyph: .star, color: .jLive).frame(width: 13, height: 13)
-                    }
-                }
-                .padding(.top, 12)
 
                 ForEach(Array(sections.enumerated()), id: \.offset) { i, section in
                     if i > 0 { Rectangle().fill(Color.jHairline).frame(height: 1).padding(.top, 24) }
@@ -148,35 +139,54 @@ struct StartRecordingPage: View {
 
     /// The watch on the left; its ways in beside it.
     private var figure: some View {
-        HStack(spacing: 2) {
-            WatchDrawing(ultra: ways.isUltra || ways == .unknown)
-                .frame(width: 150, height: 212)
-            VStack(alignment: .leading, spacing: 22) {
-                switch ways {
-                case .ultra(let tap):
-                    wayRow("Action Button", "Press") { RoundedRectangle(cornerRadius: 4).fill(Color.jLive).frame(width: 10, height: 30) }
-                    if tap { wayRow("Double tap", "Pinch twice") { pinch } }
-                case .other(let tap):
-                    if tap {
-                        wayRow("Double tap", "Pinch twice") { pinch }
-                    } else {
-                        wayRow("Watch face", "Tap jotto") { Circle().strokeBorder(Color.jText, lineWidth: 2).frame(width: 26, height: 26).overlay(Circle().fill(Color.jLive).frame(width: 9, height: 9)) }
-                    }
-                    wayRow("Buttons", "Kept by watchOS", muted: true) {
-                        HStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 3).fill(Color.jText5).frame(width: 8, height: 16)
-                            RoundedRectangle(cornerRadius: 2.5).fill(Color.jText5).frame(width: 5, height: 24)
+        VStack(spacing: 0) {
+            HStack(spacing: 2) {
+                WatchDrawing(ultra: ways.isUltra || ways == .unknown)
+                    .frame(width: 150, height: 120)
+                VStack(alignment: .leading, spacing: 22) {
+                    switch ways {
+                    case .ultra(let tap):
+                        wayRow("Action Button", "Press") { RoundedRectangle(cornerRadius: 4).fill(Color.jLive).frame(width: 10, height: 30) }
+                        if tap { wayRow("Double tap", "Pinch twice") { pinch } }
+                    case .other(let tap):
+                        if tap {
+                            wayRow("Double tap", "Pinch twice") { pinch }
+                        } else {
+                            wayRow("Watch face", "Tap jotto") { Circle().strokeBorder(Color.jText, lineWidth: 2).frame(width: 26, height: 26).overlay(Circle().fill(Color.jLive).frame(width: 9, height: 9)) }
                         }
+                        wayRow("Buttons", "Kept by watchOS", muted: true) {
+                            HStack(spacing: 4) {
+                                RoundedRectangle(cornerRadius: 3).fill(Color.jText5).frame(width: 8, height: 16)
+                                RoundedRectangle(cornerRadius: 2.5).fill(Color.jText5).frame(width: 5, height: 24)
+                            }
+                        }
+                    case .unknown:
+                        wayRow("Action Button", "Press") { RoundedRectangle(cornerRadius: 4).fill(Color.jLive).frame(width: 10, height: 30) }
+                        wayRow("Double tap", "Pinch twice") { pinch }
                     }
-                case .unknown:
-                    wayRow("Action Button", "Press") { RoundedRectangle(cornerRadius: 4).fill(Color.jLive).frame(width: 10, height: 30) }
-                    wayRow("Double tap", "Pinch twice") { pinch }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 14)
+            .padding(.trailing, 16)
+            .padding(.vertical, 22)
+
+            // What a press or a double tap does, the same for every way in.
+            // The watch face only opens jotto, so it has no such line.
+            if ways != .other(doubleTap: false) {
+                Rectangle().fill(Color.jHairline).frame(height: 1)
+                HStack(spacing: 0) {
+                    does("Starts a recording") {
+                        Circle().fill(Color.jLive).frame(width: 8, height: 8)
+                    }
+                    Rectangle().fill(Color.jHairline).frame(width: 1, height: 20)
+                    does("Then marks a moment") {
+                        GlyphView(glyph: .star, color: .jLive).frame(width: 12, height: 12)
+                    }
+                }
+                .frame(height: 48)
+            }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 16)
         .background(Color.jWell, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -202,23 +212,14 @@ struct StartRecordingPage: View {
         }
     }
 
-    private func press<Icon: View>(_ when: String, _ does: String, @ViewBuilder icon: () -> Icon) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(when)
-                .font(.metaSmall)
-                .foregroundStyle(Color.jText3)
-            HStack(spacing: 7) {
-                icon()
-                Text(does)
-                    .font(.scaled(15, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(Color.jText)
-            }
+    private func does<Icon: View>(_ text: String, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(spacing: 7) {
+            icon()
+            Text(text)
+                .font(.scaled(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(Color.jText2)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: 16)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -273,27 +274,25 @@ private struct WaySection: View {
     }
 }
 
-/// The watch from the front: an Ultra's flat case with its orange Action
-/// Button on the left, or a rounder case with only the crown and side
-/// button. Its band runs off the panel.
+/// The watch from the front, case only: an Ultra's flat case with its
+/// orange Action Button on the left, or a rounder case with only the
+/// crown and side button.
 private struct WatchDrawing: View {
     let ultra: Bool
 
     var body: some View {
         Canvas { context, size in
-            // Drawn on a 164 × 212 grid, scaled to fit.
-            let k = min(size.width / 164, size.height / 212)
+            // Drawn on a 164 × 128 grid, scaled to fit and centred.
+            let k = min(size.width / 164, size.height / 128)
+            context.translateBy(x: (size.width - 164 * k) / 2, y: (size.height - 128 * k) / 2)
             context.scaleBy(x: k, y: k)
+            context.translateBy(x: 0, y: -42)
             func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ color: UIColor) {
                 context.fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous),
                              with: .color(Color(color)))
             }
-            // The band steps back in dark, or it glares off the page.
-            let band = UIColor { $0.userInterfaceStyle == .dark ? Ink.i800 : Ink.i200 }
             let metal = Ink.i300, button = Ink.i400
             if ultra {
-                rect(53, -4, 58, 64, 0, band)
-                rect(53, 152, 58, 64, 0, band)
                 rect(130, 73, 10, 26, 4, UIColor(hex: 0xBDBBB8))
                 rect(132, 78, 10, 16, 3, button)
                 rect(130, 112, 5, 22, 2.5, button)
@@ -301,8 +300,6 @@ private struct WatchDrawing: View {
                 rect(32, 50, 100, 112, 24, metal)
                 rect(38, 56, 88, 100, 19, Ink.i950)
             } else {
-                rect(55, -4, 54, 64, 0, band)
-                rect(55, 152, 54, 64, 0, band)
                 rect(126, 76, 9, 18, 3.5, button)
                 rect(126, 106, 5, 28, 2.5, button)
                 rect(35, 50, 94, 112, 30, metal)
