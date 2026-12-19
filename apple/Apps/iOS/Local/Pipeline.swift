@@ -50,7 +50,10 @@ final class Pipeline {
     // MARK: - From the watch
 
     func started(_ id: String, at startedAt: Date) {
-        store.update(id, startedAt: startedAt) { $0.heardAt = .now }
+        store.update(id, startedAt: startedAt) {
+            $0.heardAt = .now
+            if $0.recordOnly == nil { $0.recordOnly = AppConfig.shared.isRecordOnly }
+        }
         LiveActivities.shared.sync()
         changed()
         warmUp()
@@ -78,9 +81,16 @@ final class Pipeline {
             return
         }
         store.update(id, startedAt: startedAt) { r in
+            if r.recordOnly == nil, r.segments.isEmpty, r.endedAt == nil, r.imported == nil {
+                r.recordOnly = AppConfig.shared.isRecordOnly
+            }
             r.heardAt = .now
             if r.segments[index] == nil {
-                r.segments[index] = LocalSegment(index: index, offset: offset, duration: duration)
+                var segment = LocalSegment(index: index, offset: offset, duration: duration)
+                // Record only: the part is done as soon as it's here, with
+                // no words to wait for.
+                if r.isRecordOnly { segment.phrases = [] }
+                r.segments[index] = segment
                 // A part that arrives after the rest was cleaned up (the
                 // watch was out of reach): clean up again with it.
                 if r.polishedAt != nil {
@@ -194,9 +204,11 @@ final class Pipeline {
     /// `language` nil: hear which one again, from Settings' languages.
     func redo(_ id: String, language: String? = nil) {
         guard let r = store.recordings[id], r.imported == nil else { return }
+        guard !AppConfig.shared.isRecordOnly else { return }
         if let language, language != LocalRecording.mixed, !SpeechModels.shared.isInstalled(language) { prepared = false }
         store.update(id, startedAt: r.startedAt) { r in
             for i in r.segments.keys { r.segments[i]?.phrases = nil; r.segments[i]?.failed = nil }
+            r.recordOnly = false
             r.locale = language
             r.clean = [:]
             r.tidy = nil
@@ -313,7 +325,8 @@ final class Pipeline {
     /// Not for one only waiting on parts still on the watch: opening jotto
     /// wouldn't bring them.
     private func askToOpenIfStuck(onlyUnheard: Bool) {
-        for r in store.recordings.values where r.isEnded && r.polishedAt == nil && r.notifiedAt == nil && r.imported == nil {
+        for r in store.recordings.values where r.isEnded && r.polishedAt == nil && r.notifiedAt == nil
+            && r.imported == nil && !r.isRecordOnly {
             let unheard = r.segments.values.contains { $0.phrases == nil && $0.failed == nil }
             if unheard || (!onlyUnheard && r.allTranscribed) { Notifier.shared.askToOpen(r.id) }
         }
@@ -560,7 +573,7 @@ final class Pipeline {
         // Not when the speech model couldn't have heard it anyway (still
         // downloading), nor for one from days ago.
         guard UIApplication.shared.applicationState != .background, waiting == nil, !transcriberNotReady,
-              let r = store.recordings[id], r.onPhone != true, let ended = r.endedAt,
+              let r = store.recordings[id], !r.isRecordOnly, r.onPhone != true, let ended = r.endedAt,
               Date.now.timeIntervalSince(ended) > 120, Date.now.timeIntervalSince(ended) < 86_400 else { return }
         PlaceTracker.shared.recordingWaited(id)
     }
@@ -668,7 +681,7 @@ final class Pipeline {
     private func redoSlowedRecordings() async {
         let key = "redidSlowedRecordings"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
-        for r in store.recordings.values where r.imported == nil {
+        for r in store.recordings.values where r.imported == nil && !r.isRecordOnly {
             var redo: [Int] = []
             for s in r.segments.values {
                 let url = AudioFiles.url(session: r.id, index: s.index)
@@ -752,6 +765,15 @@ final class Pipeline {
         guard !prepared, UIApplication.shared.applicationState == .active else { return }
         prepared = true
         await AppConfig.shared.fillLanguagesIfNeeded()
+        // Record only: nothing to hear, so no speech model to get ready.
+        if AppConfig.shared.isRecordOnly {
+            let pending = store.recordings.values.contains {
+                $0.segments.values.contains { $0.phrases == nil && $0.failed == nil }
+            }
+            waiting = pending ? "Transcription is off" : nil
+            modelsStuck = false
+            return
+        }
         // Qwen3-ASR (or your own key's service) hears the language itself.
         if AppConfig.shared.usesQwen || Cloud.isOn {
             waiting = nil
@@ -784,7 +806,7 @@ final class Pipeline {
 
     /// Whether the on-device model will tidy this recording's text.
     private func willTidy(_ r: LocalRecording) -> Bool {
-        r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
+        !r.isRecordOnly && r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
             && (Editor.isAvailable || Cloud.isOn)
     }
 
@@ -804,7 +826,7 @@ final class Pipeline {
     private func nextStep() -> Step? {
         let all = store.recordings.values.sorted { $0.startedAt < $1.startedAt }
         // Oldest untranscribed segment first.
-        for r in all where !transcriberNotReady {
+        for r in all where !transcriberNotReady && !AppConfig.shared.isRecordOnly && !r.isRecordOnly {
             if let s = r.segments.values.filter({ $0.phrases == nil && $0.failed == nil && !deferred.contains("\(r.id)#\($0.index)") })
                 .min(by: { $0.index < $1.index }) {
                 return .transcribe(id: r.id, index: s.index)
@@ -824,7 +846,7 @@ final class Pipeline {
             // The on-device model is rate-limited in the background; a service isn't.
             let inFront = UIApplication.shared.applicationState != .background || Cloud.isOn
             for r in all where r.polishedAt != nil && r.describedAt == nil && !r.titleByUser
-                && !describeFailed.contains(r.id) && (inFront ? modelReady : r.notifiedAt == nil) {
+                && !r.isRecordOnly && !describeFailed.contains(r.id) && (inFront ? modelReady : r.notifiedAt == nil) {
                 return .describe(id: r.id)
             }
         }
@@ -961,6 +983,22 @@ final class Pipeline {
 
         case let .polish(id):
             guard let r = store.recordings[id] else { return }
+            if r.isRecordOnly {
+                // No words, no clean-up, no title from text: just the audio,
+                // ready as soon as it's all here.
+                store.update(id, startedAt: r.startedAt) {
+                    $0.clean = [:]
+                    $0.polishedAt = .now
+                    $0.tidiedAt = .now
+                    $0.describedAt = .now
+                    if !$0.titleByUser, $0.title == nil {
+                        $0.title = Format.provisionalTitle($0.startedAt)
+                    }
+                }
+                PhoneLog.shared.note("record_only_done", id)
+                notifyUnlessFormatting(id)
+                break
+            }
             var clean: [String: String] = [:]
             for b in LocalStore.blocks(r) where !b.backchannel {
                 clean[b.text] = Cleanup.clean(b.text)
@@ -1264,4 +1302,3 @@ private final class CatchUpTurn: @unchecked Sendable {
         PhoneLog.shared.note("bg_processing_done", success ? "all done" : "more to do")
     }
 }
-

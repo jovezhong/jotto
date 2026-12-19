@@ -59,6 +59,10 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     /// Saved from part of another recording (Trim → Save as New): when
     /// that one started, so the timeline can say where this came from.
     var trimmedFrom: Date?
+    /// Recorded with transcription off (Settings → Processing → Record
+    /// only): the audio is kept, with no transcript or title from text.
+    /// Optional so recordings saved earlier still load.
+    var recordOnly: Bool?
 
     struct MarkedSection: Codable, Hashable {
         let start: Double
@@ -66,6 +70,7 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     }
 
     var isEnded: Bool { endedAt != nil }
+    var isRecordOnly: Bool { recordOnly == true }
 
     var highlights: [Highlight] {
         (marks.map(Highlight.moment(at:)) + (sections ?? []).map { Highlight.section(from: $0.start, to: $0.end) })

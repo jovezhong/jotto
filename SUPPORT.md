@@ -25,6 +25,9 @@ On Apple Watch Ultra, set the Action Button to jotto: on the watch, open Setting
 **Can I cut the start or end off a recording?**
 Open the recording, tap ⋯ → Trim, and drag the two edges in. The first and last thing kept show underneath, with the line cut off next to each. Done asks whether to trim that recording for good, or keep it whole and save the part in between as a new recording. The transcript, highlights and places move with the cut. Trimming needs the recording's audio, so do it while jotto still keeps it (Settings → Keep audio); after that only the text is trimmed.
 
+**Can I record without a transcript?**
+Yes. In Settings → Processing → Speech to text, choose Record only. Recordings are saved as raw audio, with a time-based title, and no transcription or API calls are made. Open one to play it or send the audio file.
+
 **My recordings have a time for a name instead of a title.**
 Titles and the tidier formatting are written by Apple Intelligence on your iPhone. Where it isn't available or is turned off, jotto names a recording by its time and cleans the text up by rule. You can rename any recording by tapping its title.
 
@@ -46,7 +49,7 @@ Everything else in jotto works the same in every country.
 Settings → Location → Note where you record (called Places in version 1.0) keeps the place each recording was made, and each place it moved a few hundred metres to, and shows them on the recording. Following your location also keeps jotto running while your watch records, which is what lets the text arrive as you go. Choose Always when iOS asks: jotto then uses location only while a recording goes on and until it's transcribed. With While Using, iOS only lets jotto start following while it's open, so it keeps going from the last time you opened jotto and iOS shows the location arrow. Places stay on your iPhone; when you send a recording, Add the place decides whether its place goes with it.
 
 **How long is my audio kept?**
-30 days after a recording is transcribed, unless you change it in Settings → Keep audio. Transcripts stay until you delete them.
+30 days after a recording is transcribed, unless you change it in Settings → Keep audio. Transcripts stay until you delete them. Record-only recordings keep their audio until you delete them.
 
 **How do I delete a recording, or everything?**
 Swipe a recording to the left and tap Delete; its audio and text are removed from the iPhone. Deleting the app removes everything.

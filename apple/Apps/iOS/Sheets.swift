@@ -14,11 +14,14 @@ struct SendPanel: View {
 
     init(detail: SessionDetail, title: String) {
         items = [(detail, title)]
+        // No transcript to send: the audio is the thing to share.
+        _withAudio = State(initialValue: detail.isRecordOnly && !detail.segments.isEmpty)
     }
 
     init(day: Date, items: [(detail: SessionDetail, title: String)]) {
         self.day = day
         self.items = items
+        _withAudio = State(initialValue: false)
     }
 
     private var detail: SessionDetail { items[0].detail }
@@ -29,7 +32,7 @@ struct SendPanel: View {
     @Environment(\.closeDrawer) private var closeDrawer
     private var templates: SendTemplates { .shared }
     @State private var selectedID = SendTemplates.shared.preferred.id
-    @State private var withAudio = false
+    @State private var withAudio: Bool
     @State private var marksHighlights = true
     @State private var audioFile: URL?
     /// The place the file carries, so turning Add the place on or off makes it again.

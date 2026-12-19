@@ -241,13 +241,15 @@ struct TranscriptView: View {
                 if detail != nil, LocalStore.shared.recordings[id].map(Trimmer.canTrim) == true {
                     Button("Trim", systemImage: "scissors") { trimming = true }
                 }
-                if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported, Cloud.isOn || AppConfig.shared.usesQwen {
+                if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported,
+                   !AppConfig.shared.isRecordOnly, Cloud.isOn || AppConfig.shared.usesQwen {
                     // Your own key's service, or Qwen3-ASR, hears the language itself.
                     Button("Transcribe again", systemImage: "arrow.clockwise") {
                         Pipeline.shared.redo(id)
                         polls += 1
                     }
-                } else if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported {
+                } else if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported,
+                          !AppConfig.shared.isRecordOnly {
                     // Pick the language right here; no trip to Settings.
                     Menu("Transcribe again", systemImage: "arrow.clockwise") {
                         ForEach(AppConfig.shared.languages, id: \.self) { language in
@@ -313,7 +315,9 @@ struct TranscriptView: View {
                     Button { titleFocused = true } label: {
                         HStack(spacing: 6) {
                             GlyphView(glyph: .pen, color: .jText3).frame(width: 14, height: 14)
-                            Text(detail.title == nil ? "jotto names it once there is enough to go on" : "Title by jotto · tap to rename")
+                            Text(detail.title == nil
+                                 ? (detail.isRecordOnly ? "Tap to rename" : "jotto names it once there is enough to go on")
+                                 : "Title by jotto · tap to rename")
                         }
                         .font(.metaSmall)
                         .foregroundStyle(Color.jText3)
@@ -340,7 +344,9 @@ struct TranscriptView: View {
     /// The view switch and what's still happening, pinned while the text scrolls.
     private func pinnedHeader(_ detail: SessionDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            viewSwitch(detail)
+            if !detail.isRecordOnly {
+                viewSwitch(detail)
+            }
             status(detail)
         }
         .padding(.horizontal, 20)
@@ -435,7 +441,8 @@ struct TranscriptView: View {
     // MARK: - Moving between tabs
 
     private func tabs(_ detail: SessionDetail) -> [Tab] {
-        (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
+        if detail.isRecordOnly { return [.clean] }
+        return (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
     }
 
     /// The pages sit side by side, a screen apart, and slide together:
@@ -604,9 +611,14 @@ struct TranscriptView: View {
         let note: String? = if let tidying {
             "Formatting · \(tidying.done) of \(tidying.total)"
         } else { switch detail.status {
-        case "recording": "Still recording. Text arrives about a minute behind"
+        case "recording":
+            detail.isRecordOnly
+                ? "Still recording. Audio is saved when you stop"
+                : "Still recording. Text arrives about a minute behind"
         case "processing":
-            if let waiting = Pipeline.shared.waiting, heard < (detail.segmentCount ?? 1) {
+            if detail.isRecordOnly {
+                "Saving the audio"
+            } else if let waiting = Pipeline.shared.waiting, heard < (detail.segmentCount ?? 1) {
                 waiting
             } else if let total = detail.segmentCount, total > 0 {
                 heard >= total ? "Cleaning up" : "Transcribing · \(heard) of \(total) parts"
@@ -721,7 +733,9 @@ struct TranscriptView: View {
 
     @ViewBuilder
     private func page(_ detail: SessionDetail, _ t: Tab) -> some View {
-        if detail.blocks.isEmpty {
+        if detail.isRecordOnly {
+            noTranscript(detail)
+        } else if detail.blocks.isEmpty {
             if detail.status == "ready" {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Nothing to write down")
@@ -772,6 +786,30 @@ struct TranscriptView: View {
             }
             .animation(.easeOut(duration: 0.25), value: Self.textComing(detail))
         }
+    }
+
+    /// A recording kept as audio only: no words to show, just the player
+    /// and the way to send the file.
+    private func noTranscript(_ detail: SessionDetail) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("No transcript")
+                .font(.rowTitle)
+                .foregroundStyle(Color.jText)
+            Text(noTranscriptMessage(detail))
+                .font(.summary)
+                .foregroundStyle(Color.jText2)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func noTranscriptMessage(_ detail: SessionDetail) -> String {
+        if detail.status == "ready" {
+            return "This recording was saved as audio only. Play it above or send the audio file."
+        }
+        if detail.status == "recording" { return "Recording audio only. It is saved when you stop." }
+        return "Saving the audio."
     }
 
     /// Where the text still to come starts, while some of it is in: the

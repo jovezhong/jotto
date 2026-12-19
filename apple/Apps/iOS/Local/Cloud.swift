@@ -251,7 +251,9 @@ enum Cloud {
     @MainActor static var config: AppConfig { .shared }
 
     /// On, with a key to use, at an address that can be used here.
-    @MainActor static var isOn: Bool { config.usesOwnKey && key != nil && !addressBlocked }
+    @MainActor static var isOn: Bool {
+        config.usesOwnKey && !config.isRecordOnly && key != nil && !addressBlocked
+    }
 
     @MainActor static var key: String? { Keychain.read(account: service.rawValue) }
 

@@ -39,6 +39,8 @@ struct TimelineEntry: Identifiable, Hashable {
     var place: String? = nil
     /// Saved from part of the recording that started then.
     var trimmedFrom: Date? = nil
+    /// Recorded without transcription: audio only.
+    var recordOnly = false
 
     var length: TimeInterval? { endedAt.map { $0.timeIntervalSince(startedAt) } }
 }
@@ -136,7 +138,8 @@ final class Library {
             id: s.id, startedAt: s.startedAt, endedAt: s.endedAt, status: s.status, title: title,
             summary: s.summary, segmentCount: s.segmentCount, missingSegments: s.missingSegments,
             segmentsDone: s.segmentsDone, segmentsReceived: s.segmentsReceived, lastLine: s.lastLine,
-            highlights: s.highlights, place: s.place, trimmedFrom: s.trimmedFrom)
+            highlights: s.highlights, place: s.place, trimmedFrom: s.trimmedFrom,
+            recordOnly: s.recordOnly ?? false)
     }
 
     func remove(_ id: String) {
@@ -206,7 +209,8 @@ final class Library {
             missing: s.missingSegments ?? 0,
             highlights: s.highlights ?? 0,
             place: s.place,
-            trimmedFrom: s.trimmedFrom
+            trimmedFrom: s.trimmedFrom,
+            recordOnly: s.recordOnly ?? false
         )
     }
 
@@ -259,4 +263,3 @@ extension Library {
     }()
 }
 #endif
-

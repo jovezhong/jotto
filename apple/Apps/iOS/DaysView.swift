@@ -1004,6 +1004,11 @@ struct TimelineRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 placeLine
                 trimLine
+                if entry.recordOnly {
+                    Text("No transcript")
+                        .font(.metaSmall)
+                        .foregroundStyle(Color.jText3)
+                }
                 if let summary = entry.summary {
                     Text(summary)
                         .font(.summary)
@@ -1070,6 +1075,7 @@ struct TimelineRow: View {
     }
 
     private func processingText(done: Int, total: Int?, polishing: Bool) -> String {
+        if entry.recordOnly { return "Saving the audio" }
         if !polishing, let waiting = Pipeline.shared.waiting { return waiting }
         guard let total, total > 0 else { return "Transcribing" }
         return polishing ? "Cleaning up" : "Transcribing · \(min(done, total)) of \(total) parts"
@@ -1080,6 +1086,7 @@ struct TimelineRow: View {
         if let length = entry.length { parts.append(Format.length(length)) }
         if let place = entry.place, entry.state != .live { parts.append(place) }
         if let from = entry.trimmedFrom { parts.append("Trimmed from the \(Format.time(from)) recording") }
+        if entry.recordOnly { parts.append("No transcript") }
         switch entry.state {
         case .live: parts.append("Recording")
         case .processing: parts.append("Processing")
