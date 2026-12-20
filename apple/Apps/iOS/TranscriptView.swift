@@ -241,17 +241,20 @@ struct TranscriptView: View {
                 if detail != nil, LocalStore.shared.recordings[id].map(Trimmer.canTrim) == true {
                     Button("Trim", systemImage: "scissors") { trimming = true }
                 }
+                // A recording kept as audio only can be transcribed after
+                // all, whatever Processing says now: with it off, on this iPhone.
+                let again = detail?.isRecordOnly == true ? "Transcribe" : "Transcribe again"
+                let glyph = detail?.isRecordOnly == true ? "text.quote" : "arrow.clockwise"
                 if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported,
-                   !AppConfig.shared.isRecordOnly, Cloud.isOn || AppConfig.shared.usesQwen {
+                   Cloud.hears || AppConfig.shared.usesQwen {
                     // Your own key's service, or Qwen3-ASR, hears the language itself.
-                    Button("Transcribe again", systemImage: "arrow.clockwise") {
+                    Button(again, systemImage: glyph) {
                         Pipeline.shared.redo(id)
                         polls += 1
                     }
-                } else if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported,
-                          !AppConfig.shared.isRecordOnly {
+                } else if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported {
                     // Pick the language right here; no trip to Settings.
-                    Menu("Transcribe again", systemImage: "arrow.clockwise") {
+                    Menu(again, systemImage: glyph) {
                         ForEach(AppConfig.shared.languages, id: \.self) { language in
                             Button {
                                 Pipeline.shared.redo(id, language: language)
@@ -317,6 +320,7 @@ struct TranscriptView: View {
                             GlyphView(glyph: .pen, color: .jText3).frame(width: 14, height: 14)
                             Text(detail.title == nil
                                  ? (detail.isRecordOnly ? "Tap to rename" : "jotto names it once there is enough to go on")
+                                 : detail.titleFromCalendar == true ? "From your calendar · tap to rename"
                                  : "Title by jotto · tap to rename")
                         }
                         .font(.metaSmall)
@@ -810,7 +814,7 @@ struct TranscriptView: View {
 
     private func noTranscriptMessage(_ detail: SessionDetail) -> String {
         if detail.status == "ready" {
-            return "This recording was saved as audio only. Play it above or send the audio file."
+            return "This recording was saved as audio only. Play it below, send the audio file, or choose Transcribe from the \u{22EF} menu to get its text after all."
         }
         if detail.status == "recording" { return "Recording audio only. It is saved when you stop." }
         return "Saving the audio."

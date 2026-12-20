@@ -77,7 +77,7 @@ final class LocalStore {
             summary: r.summary, segmentCount: r.segmentCount, missingSegments: r.missing,
             segments: segments, blocks: blocks, highlights: r.highlights, language: r.locale,
             tidying: Pipeline.shared.tidyProgress(r), places: r.places,
-            recordOnly: r.recordOnly
+            recordOnly: r.recordOnly, titleFromCalendar: r.titleFromCalendar
         )
     }
 
@@ -95,7 +95,7 @@ final class LocalStore {
 
     func rename(_ id: String, to title: String) {
         guard let r = recordings[id] else { return }
-        update(id, startedAt: r.startedAt) { $0.title = title; $0.titleByUser = true }
+        update(id, startedAt: r.startedAt) { $0.title = title; $0.titleByUser = true; $0.titleFromCalendar = nil }
     }
 
     /// Recordings deleted on this iPhone, so late news from the watch about

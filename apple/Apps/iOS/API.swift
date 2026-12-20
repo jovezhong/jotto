@@ -60,6 +60,8 @@ struct SessionDetail: Decodable, Identifiable {
     var places: [PlaceMark]? = nil
     /// Recorded without transcription: audio only.
     var recordOnly: Bool? = nil
+    /// The title is the calendar event's name.
+    var titleFromCalendar: Bool? = nil
 
     var isRecordOnly: Bool { recordOnly == true }
 

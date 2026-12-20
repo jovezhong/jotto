@@ -19,6 +19,10 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     var tidiedAt: Date?
     var title: String?
     var titleByUser = false
+    /// The title is the name of the calendar event it was made in
+    /// (Settings → Calendar), not one written from the words: a title
+    /// jotto writes later is kept as a suggestion instead of replacing it.
+    var titleFromCalendar: Bool?
     var titleSuggestions: [String] = []
     var summary: String?
     /// Highlights, as seconds from the start.
@@ -71,6 +75,16 @@ struct LocalRecording: Codable, Identifiable, Hashable {
 
     var isEnded: Bool { endedAt != nil }
     var isRecordOnly: Bool { recordOnly == true }
+
+    /// Whether it keeps its audio only is settled once, by what
+    /// Processing says the first time this iPhone hears of it: at its
+    /// start, or with its first part or its stop when those come first
+    /// (the watch was out of reach). Changing the setting later doesn't
+    /// reach back into a recording already under way.
+    mutating func settleMode(recordOnly now: Bool) {
+        guard recordOnly == nil, segments.isEmpty, imported == nil else { return }
+        recordOnly = now
+    }
 
     var highlights: [Highlight] {
         (marks.map(Highlight.moment(at:)) + (sections ?? []).map { Highlight.section(from: $0.start, to: $0.end) })

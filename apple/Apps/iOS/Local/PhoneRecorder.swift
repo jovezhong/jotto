@@ -51,20 +51,30 @@ final class PhoneRecorder {
     }
 
     /// Starts a recording on this iPhone and returns its id.
+    ///
+    /// Its Live Activity goes up first, then the microphone. From a
+    /// shortcut jotto runs in the background, and there iOS turns down
+    /// the microphone ("Session activation failed") unless the recording
+    /// already shows as a Live Activity; in front the order makes no
+    /// difference. If the microphone doesn't start, the activity comes
+    /// down again.
     func start() async throws -> String {
         if let sessionID { return sessionID }
         guard await AVAudioApplication.requestRecordPermission() else { throw StartError.noMicrophone }
+        let uuid = UUID()
+        let id = uuid.uuidString.lowercased()
+        let startedAt = Date.now
+        LiveActivities.shared.begin(id, at: startedAt)
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .default)
             try session.setActive(true)
         } catch {
+            LiveActivities.shared.abandon(id)
+            PhoneLog.shared.note("phone_start_failed", "\((error as NSError).code) \(error.localizedDescription) state=\(UIApplication.shared.applicationState.rawValue)")
             throw StartError.couldNotStart(error.localizedDescription)
         }
 
-        let uuid = UUID()
-        let id = uuid.uuidString.lowercased()
-        let startedAt = Date.now
         writer = SegmentWriter(
             directory: URL.temporaryDirectory.appending(path: "PhoneSegments"),
             sessionID: uuid,
@@ -74,6 +84,7 @@ final class PhoneRecorder {
         guard startEngine() else {
             writer = nil
             try? AVAudioSession.sharedInstance().setActive(false)
+            LiveActivities.shared.abandon(id)
             throw StartError.couldNotStart("The microphone didn't start.")
         }
         self.sessionID = id

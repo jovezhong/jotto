@@ -134,6 +134,7 @@ enum Trimmer {
 
         out.title = r.title
         out.titleByUser = r.titleByUser
+        out.titleFromCalendar = r.titleFromCalendar
         out.titleSuggestions = r.titleSuggestions
         out.summary = r.summary
         out.polishedAt = r.polishedAt ?? .now

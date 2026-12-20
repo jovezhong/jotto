@@ -12,6 +12,7 @@ enum Route: Hashable {
     case processing
     case language
     case places
+    case calendar
     case highlights
     case startRecording
     case sendAutomatically
@@ -124,6 +125,7 @@ struct RootView: View {
                     case .processing: ProcessingView()
                     case .language: LanguageView()
                     case .places: PlacesPage()
+                    case .calendar: CalendarPage()
                     case .highlights: HighlightsPage()
                     case .startRecording: StartRecordingPage()
                     case .sendAutomatically: SendAutomaticallyPage()

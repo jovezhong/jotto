@@ -323,32 +323,11 @@ struct SendPanel: View {
         audioFile = nil
         exporting = true
         defer { exporting = false }
-        let composition = AVMutableComposition()
-        guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
-        for segment in detail.segments.sorted(by: { $0.index < $1.index }) {
-            guard let url = try? await API.audio(session: detail.id, index: segment.index) else { continue }
-            let asset = AVURLAsset(url: url)
-            guard let source = try? await asset.loadTracks(withMediaType: .audio).first,
-                  let length = try? await asset.load(.duration) else { continue }
-            try? track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: source,
-                                       at: CMTime(seconds: segment.offset, preferredTimescale: 600))
-        }
-        guard composition.duration.seconds > 0,
-              let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A) else { return }
-        if let place {
-            let item = AVMutableMetadataItem()
-            item.identifier = .quickTimeMetadataLocationISO6709
-            item.value = Places.iso6709(place) as NSString
-            session.metadata = [item]
-        }
-        let safe = title.replacingOccurrences(of: "/", with: "-")
-        let out = URL.temporaryDirectory.appending(path: "\(safe).m4a")
-        try? FileManager.default.removeItem(at: out)
-        do {
-            try await session.export(to: out, as: .m4a)
+        let parts = detail.segments.map { (index: $0.index, offset: $0.offset) }
+        if let out = await AudioExport.file(session: detail.id, parts: parts, named: title, place: place) {
             audioFile = out
             audioPlace = place
-        } catch {
+        } else {
             withAudio = false
         }
     }

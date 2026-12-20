@@ -48,6 +48,10 @@ struct SettingsView: View {
                         CardRow("Location", icon: "pin", value: placesValue,
                                 warns: places.isDenied && places.wantsPlaces)
                     }
+                    NavigationLink(value: Route.calendar) {
+                        CardRow("Calendar", icon: "calendar", value: CalendarTitles.shared.label,
+                                warns: CalendarTitles.shared.isDenied && CalendarTitles.shared.wants)
+                    }
                 }
 
                 CardSection("Transcripts", inset: 56) {
@@ -209,15 +213,14 @@ struct FlowCard: View {
 
     private var transcribes: String {
         if config.isRecordOnly { return "Off" }
-        return Cloud.isOn ? Cloud.sendsTo : "This iPhone"
+        return Cloud.hears ? Cloud.sendsTo(.transcribe) : "This iPhone"
     }
 
-    /// Nil when nothing on this iPhone can: no Apple Intelligence here.
-    /// A service that only hears leaves titles and tidying to Apple's model,
-    /// as On this iPhone would.
+    /// Nil when nothing is there to: no transcript, or this iPhone picked
+    /// and no Apple Intelligence on it.
     private var tidies: String? {
         if config.isRecordOnly { return nil }
-        if Cloud.canWrite { return Cloud.sendsTo }
+        if Cloud.writes { return Cloud.sendsTo(.write) }
         return Editor.isAvailable ? "Apple" : nil
     }
 }

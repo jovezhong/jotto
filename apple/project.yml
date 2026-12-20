@@ -19,7 +19,8 @@ targets:
   Jotto:
     type: application
     platform: iOS
-    scheme: {}
+    scheme:
+      testTargets: [JottoTests]
     # The watch's segment writer records on the phone too.
     sources: [Apps/iOS, Apps/PhoneShared, Apps/Watch/SegmentWriter.swift, Apps/Privacy]
     dependencies:
@@ -47,6 +48,7 @@ targets:
         UIBackgroundModes: [audio, processing, location]
         BGTaskSchedulerPermittedIdentifiers: [com.neethanwu.jotto.pipeline, com.neethanwu.jotto.finish.*]
         NSMicrophoneUsageDescription: jotto records through the microphone when you start a recording on your iPhone.
+        NSCalendarsFullAccessUsageDescription: "jotto reads the name of the event on your calendar at the time of a recording, to name the recording after it. Events are read on this iPhone and never changed."
         NSLocationWhenInUseUsageDescription: "jotto notes where each recording was made, and stays running so your watch's recordings turn into text as you go. Places stay on this iPhone."
         NSLocationAlwaysAndWhenInUseUsageDescription: "jotto uses your location only while a recording goes on and until it's transcribed, so a recording your watch starts with this iPhone locked gets its place and turns into text as you go. Places stay on this iPhone."
         # Opens a recording's Live screen from its lock-screen activity.
@@ -66,6 +68,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.neethanwu.jotto
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only
+  # What can be checked without a watch, a microphone or a key: how a
+  # service's answers are read, who does which job, calendar matching.
+  JottoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Jotto
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.neethanwu.jotto.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
   JottoAssets:
     type: extensionkit-extension
     platform: iOS
