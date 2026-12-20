@@ -65,7 +65,8 @@ struct CalendarPage: View {
                         .font(.scaled(13, .medium, relativeTo: .footnote))
                         .foregroundStyle(Color.jText2)
                     fact("clock", String(localized: "Read only around the time of a recording"))
-                    fact("textformat", String(localized: "Only the event's name is kept"))
+                    // Not "textformat": that symbol is redrawn as a word in some languages.
+                    fact("tag", String(localized: "Only the event's name is kept"))
                     fact("iphone", String(localized: "Read on this iPhone, and never changed"))
                     fact("calendar.badge.minus", String(localized: "All-day events and ones you declined are skipped"))
                 }

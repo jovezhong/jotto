@@ -67,6 +67,9 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     /// only): the audio is kept, with no transcript or title from text.
     /// Optional so recordings saved earlier still load.
     var recordOnly: Bool?
+    /// Was audio only, and is being transcribed on its own (⋯ →
+    /// Transcribe): its audio is kept until that has given it text.
+    var keepsAudio: Bool?
 
     struct MarkedSection: Codable, Hashable {
         let start: Double
@@ -84,6 +87,31 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     mutating func settleMode(recordOnly now: Bool) {
         guard recordOnly == nil, segments.isEmpty, imported == nil else { return }
         recordOnly = now
+    }
+
+    /// All of its audio is on this iPhone: it has ended, and every part
+    /// is here or known never to be coming (lost on the watch).
+    var audioIsAllHere: Bool {
+        endedAt != nil && (segmentCount.map { segments.count + missing >= $0 } ?? true)
+    }
+
+    /// Transcribed on its own after being audio only, and now all heard.
+    /// With text, it is an ordinary recording from here. With none and
+    /// nothing failed (nobody spoke), it is audio only again, as it was.
+    /// With none because parts failed, it stays as it is, audio kept, for
+    /// "Try again".
+    mutating func settleTranscribedLater() {
+        guard keepsAudio == true else { return }
+        let heard = segments.values.contains { !($0.phrases ?? []).isEmpty }
+        let failed = segments.values.contains { $0.failed != nil }
+        if heard {
+            keepsAudio = nil
+        } else if !failed {
+            keepsAudio = nil
+            recordOnly = true
+            locale = nil
+            for i in segments.keys { segments[i]?.phrases = [] }
+        }
     }
 
     var highlights: [Highlight] {

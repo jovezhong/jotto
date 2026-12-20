@@ -116,6 +116,14 @@ final class LocalStore {
         try? FileManager.default.removeItem(at: AudioFiles.directory.appending(path: id))
     }
 
+    /// Whether a recording's audio can go: transcribed before `cutoff`,
+    /// and not one whose audio is all it has (record only, or one being
+    /// transcribed on its own that has no text yet).
+    nonisolated static func mayPurgeAudio(_ r: LocalRecording, before cutoff: Date) -> Bool {
+        guard !r.isRecordOnly, r.keepsAudio != true, let done = r.polishedAt else { return false }
+        return done < cutoff
+    }
+
     /// Deletes the audio of recordings that were transcribed more than
     /// `days` ago. The text stays, and record-only recordings keep their
     /// audio (it is all they have) until deleted. 0 keeps everything.
@@ -123,8 +131,7 @@ final class LocalStore {
         guard days > 0 else { return }
         let cutoff = Date.now.addingTimeInterval(-Double(days) * 86_400)
         for r in recordings.values {
-            guard !r.isRecordOnly else { continue }
-            guard let done = r.polishedAt, done < cutoff else { continue }
+            guard Self.mayPurgeAudio(r, before: cutoff) else { continue }
             let dir = AudioFiles.directory.appending(path: r.id)
             if FileManager.default.fileExists(atPath: dir.path) {
                 try? FileManager.default.removeItem(at: dir)

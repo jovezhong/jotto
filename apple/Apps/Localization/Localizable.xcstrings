@@ -31,7 +31,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有 %@ 无法转写"
+            "value": "有 %@无法转写"
           }
         }
       }
@@ -91,7 +91,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有 %@ 未传到你的 iPhone，转写文本有缺漏"
+            "value": "有 %@未传到你的 iPhone，转写文本有缺漏"
           }
         }
       }
@@ -625,12 +625,6 @@
     },
     "%lld transcripts": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 份转写文本"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -647,6 +641,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份转写文本"
           }
         }
       }
@@ -689,7 +689,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "0:0%lld · 发往 iPhone"
+            "value": "0:0%lld · 发送到 iPhone"
           }
         }
       }
@@ -1099,7 +1099,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在%@"
+            "value": "在 %@"
           }
         }
       }
@@ -1239,7 +1239,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法播放这段录音"
+            "value": "无法播放这条录音"
           }
         }
       }
@@ -1349,7 +1349,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清空地址"
+            "value": "清除地址"
           }
         }
       }
@@ -1369,7 +1369,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清空密钥"
+            "value": "清除密钥"
           }
         }
       }
@@ -1379,7 +1379,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清空模型"
+            "value": "清除模型"
           }
         }
       }
@@ -1809,7 +1809,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每段录音都会记录所在地点。即使这台 iPhone 已锁定，手表录音也能边说边转写。位置信息只保存在这台 iPhone 上。"
+            "value": "每条录音都会记录所在地点。即使这台 iPhone 已锁定，手表录音也能边说边转写。位置信息只保存在这台 iPhone 上。"
           }
         }
       }
@@ -1869,7 +1869,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为每段录音保留地点"
+            "value": "为每条录音保留地点"
           }
         }
       }
@@ -1879,7 +1879,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每段录音都会记录地点。换个地方说话时，相应的段落也会记录新地点。地点仅保存在此 iPhone 上，只有你选择添加时才会随录音一起发送。"
+            "value": "每条录音都会记录地点。换个地方说话时，相应的段落也会记录新地点。地点仅保存在此 iPhone 上，只有你选择添加时才会随录音一起发送。"
           }
         }
       }
@@ -1969,7 +1969,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于整理"
+            "value": "排版方式"
           }
         }
       }
@@ -2309,7 +2309,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长按圆点停止录音"
+            "value": "按住圆点停止录音"
           }
         }
       }
@@ -2769,7 +2769,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不打开应用直接标记"
+            "value": "不打开 App 直接标记"
           }
         }
       }
@@ -3049,7 +3049,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音没有标记重点。"
+            "value": "这条录音没有标记重点。"
           }
         }
       }
@@ -3639,7 +3639,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他应用导致录音暂停"
+            "value": "其他 App 导致录音暂停"
           }
         }
       }
@@ -4754,6 +4754,16 @@
         }
       }
     },
+    "Stopped. The audio is saved.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止录音。音频已保存。"
+          }
+        }
+      }
+    },
     "Stopped. The transcript follows in about a minute.": {
       "localizations": {
         "zh-Hans": {
@@ -4999,7 +5009,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音仍在转写中。转写文本通常会在录音结束约一分钟后准备好。"
+            "value": "这条录音仍在转写中。转写文本通常会在录音结束约一分钟后准备好。"
           }
         }
       }
@@ -5019,7 +5029,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音的音频仍在传输中，请一分钟后重试。"
+            "value": "这条录音的音频仍在传输中，请一分钟后重试。"
           }
         }
       }
@@ -5089,7 +5099,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "获取最近一段已处理完成的录音的转写文本，并按发送模板排版。设置自动化时，建议使用“获取已完成的转写文本”，这样每段录音只会发送一次。"
+            "value": "获取最近一段已处理完成的录音的转写文本，并按发送模板排版。设置自动化时，建议使用“获取已完成的转写文本”，这样每条录音只会发送一次。"
           }
         }
       }
@@ -5259,7 +5269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音过长，Qwen3-ASR Flash 无法处理。"
+            "value": "这一段太长，Qwen3-ASR Flash 无法处理。"
           }
         }
       }
@@ -5269,7 +5279,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音"
+            "value": "这条录音"
           }
         }
       }
@@ -5279,7 +5289,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音没有转写文本，将只发送音频。"
+            "value": "这条录音没有转写文本，将只发送音频。"
           }
         }
       }
@@ -5289,7 +5299,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这段录音只保存了音频。可在下方播放、发送音频文件，或从 ⋯ 菜单选择“转写”来获取文字。"
+            "value": "这条录音只保存了音频。可在下方播放、发送音频文件，或从 ⋯ 菜单选择“转写”来获取文字。"
           }
         }
       }
@@ -5509,7 +5519,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按时间从早到晚获取尚未发送到此目的地的转写文本，并按发送模板排版。仅包含每一段均已转写、整理并生成标题的录音。可设置自动化，在 jotto 发出通知时运行。每段录音只发送一次，漏发的会在下次运行时补发。请为每个自动化指定独立的目的地，例如“电子邮件”或“Obsidian”。"
+            "value": "按时间从早到晚获取尚未发送到此目的地的转写文本，并按发送模板排版。仅包含每一段均已转写、整理并生成标题的录音。可设置自动化，在 jotto 发出通知时运行。每条录音只发送一次，漏发的会在下次运行时补发。请为每个自动化指定独立的目的地，例如“电子邮件”或“Obsidian”。"
           }
         }
       }
@@ -5799,7 +5809,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "记录每段录音的地点，边录边转写。"
+            "value": "记录每条录音的地点，边录边转写。"
           }
         }
       }
@@ -6430,12 +6440,12 @@
         }
       }
     },
-    "jotto couldn't make out any words. If people spoke another language, change it in Settings → Language.": {
+    "jotto couldn't make out any words. If people spoke another language, change it in Settings → Processing → Languages.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "jotto 没能识别出任何话语。如果说的是其他语言，请在“设置”→“语言”中更改。"
+            "value": "jotto 没能识别出任何话语。如果说的是其他语言，请在“设置”→“处理”→“转写语言”中更改。"
           }
         }
       }
@@ -6445,7 +6455,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "jotto 已不再保留这段录音的音频。音频保留多久，可在“设置”→“音频保留时间”中查看。"
+            "value": "jotto 已不再保留这条录音的音频。音频保留多久，可在“设置”→“音频保留时间”中查看。"
           }
         }
       }
@@ -6575,7 +6585,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上一个"
+            "value": "最近"
           }
         }
       }
@@ -6605,7 +6615,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建"
+            "value": "新"
           }
         }
       }
@@ -6681,21 +6691,21 @@
       }
     },
     "recording.inProgress": {
+      "extractionState": "extracted_with_value",
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在录音"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Recording"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在录音"
+          }
         }
-      },
-      "extractionState": "extracted_with_value"
+      }
     },
     "save": {
       "localizations": {
@@ -6738,21 +6748,21 @@
       }
     },
     "speech.off": {
+      "extractionState": "extracted_with_value",
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Off"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
         }
-      },
-      "extractionState": "extracted_with_value"
+      }
     },
     "star": {
       "localizations": {
@@ -6775,21 +6785,21 @@
       }
     },
     "state.processing": {
+      "extractionState": "extracted_with_value",
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "处理中"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Processing"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理中"
+          }
         }
-      },
-      "extractionState": "extracted_with_value"
+      }
     },
     "sync": {
       "localizations": {
@@ -6802,21 +6812,21 @@
       }
     },
     "template.content": {
+      "extractionState": "extracted_with_value",
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内容"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Send"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容"
+          }
         }
-      },
-      "extractionState": "extracted_with_value"
+      }
     },
     "text": {
       "localizations": {

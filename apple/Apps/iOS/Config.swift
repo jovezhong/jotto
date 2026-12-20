@@ -146,12 +146,20 @@ final class AppConfig {
         // service: each job now says for itself, starting from that.
         let moved = Self.sources(transcribeWith: defaults.string(forKey: "transcribeWith"),
                                  writeWith: defaults.string(forKey: "writeWith"),
-                                 usedOwnKey: defaults.bool(forKey: "usesOwnKey"))
+                                 usedOwnKey: defaults.bool(forKey: "usesOwnKey"),
+                                 serviceWrites: service.writes,
+                                 wasRecordOnly: defaults.string(forKey: "speechModel") == "recordOnly")
         transcribeWith = moved.transcribe
         writeWith = moved.write
-        writeService = defaults.string(forKey: "writeService").flatMap(Cloud.Service.init(rawValue:))
-            ?? (service.writes ? service : .openRouter)
-        writeBaseURL = defaults.string(forKey: "writeBaseURL") ?? address
+        let writing = Self.writing(savedService: defaults.string(forKey: "writeService"),
+                                   savedAddress: defaults.string(forKey: "writeBaseURL"), hearing: service, at: address)
+        writeService = writing.service
+        writeBaseURL = writing.address
+        // Saved the first time, so they are writing's own from then on:
+        // worked out again at every launch, they followed the hearing
+        // service whenever that was changed.
+        if defaults.string(forKey: "writeService") == nil { defaults.set(writing.service.rawValue, forKey: "writeService") }
+        if defaults.string(forKey: "writeBaseURL") == nil { defaults.set(writing.address, forKey: "writeBaseURL") }
         if defaults.string(forKey: "transcribeWith") == nil {
             defaults.set(moved.transcribe.rawValue, forKey: "transcribeWith")
             defaults.set(moved.write.rawValue, forKey: "writeWith")
@@ -183,11 +191,22 @@ final class AppConfig {
 
     /// Who does each job, from what was saved: the two answers when
     /// they're there, else what the one switch before 1.2 meant.
-    nonisolated static func sources(transcribeWith: String?, writeWith: String?, usedOwnKey: Bool)
+    nonisolated static func sources(transcribeWith: String?, writeWith: String?, usedOwnKey: Bool,
+                                    serviceWrites: Bool = true, wasRecordOnly: Bool = false)
         -> (transcribe: Source, write: Source) {
         let fallback: Source = usedOwnKey ? .service : .phone
-        let transcribe = transcribeWith.flatMap(Source.init(rawValue:)) ?? fallback
-        let write = writeWith.flatMap(Source.init(rawValue:)) ?? fallback
+        // Builds of the two requests this came from (never in the App
+        // Store) kept "record only" as a speech model, and sent both jobs
+        // to a service that can only hear.
+        let transcribe = transcribeWith.flatMap(Source.init(rawValue:)) ?? (wasRecordOnly ? .off : fallback)
+        let write = writeWith.flatMap(Source.init(rawValue:)) ?? (serviceWrites ? fallback : .phone)
         return (transcribe, write == .off ? .phone : write)
+    }
+
+    /// The service and address that write, when none was ever saved: the
+    /// ones that heard, where that service can write too.
+    nonisolated static func writing(savedService: String?, savedAddress: String?, hearing: Cloud.Service, at address: String)
+        -> (service: Cloud.Service, address: String) {
+        (savedService.flatMap(Cloud.Service.init(rawValue:)) ?? (hearing.writes ? hearing : .openRouter), savedAddress ?? address)
     }
 }

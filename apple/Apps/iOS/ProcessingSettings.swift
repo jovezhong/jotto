@@ -21,6 +21,9 @@ struct ProcessingView: View {
     @FocusState private var modelFocus: Slot?
     @State private var editingKey: Slot?
     @State private var confirmingRemove = false
+    /// Languages was opened from here: this page goes out of sight, but
+    /// nobody has left it (`leave`).
+    @State private var goingDeeper = false
     /// The row open in place, showing its choices: who does a job, or
     /// which model. One at a time.
     @State private var open: Open?
@@ -115,6 +118,7 @@ struct ProcessingView: View {
             Text("Frees \(SpeechPack.sizeLabel). New recordings go back to Apple's model; you can download it again any time.")
         }
         .onAppear {
+            goingDeeper = false
             Cloud.settle()
             loadKeys()
         }
@@ -137,6 +141,8 @@ struct ProcessingView: View {
     private func leave() {
         saveKeys()
         useTypedModel()
+        // On to Languages, and back here after: nothing is being left.
+        guard !goingDeeper else { return }
         for slot in [Slot.transcribe, .write] where Cloud.picked(slot) && keyMissing(slot) {
             switch slot {
             case .transcribe: config.transcribeWith = .phone
@@ -335,8 +341,11 @@ struct ProcessingView: View {
     private func pick(_ service: Cloud.Service, for slot: Slot) {
         saveKeys()
         Cloud.setService(service, for: slot)
-        setSource(.service, for: slot)
+        // Before anything is saved again: "Other service" may have come
+        // with the other job's key, and what was typed here earlier
+        // (nothing) would be saved over it.
         loadKey(slot)
+        setSource(.service, for: slot)
         foldSoon(.source(slot))
     }
 
@@ -446,6 +455,7 @@ struct ProcessingView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded { goingDeeper = true })
     }
 
     // MARK: A service
@@ -480,7 +490,12 @@ struct ProcessingView: View {
         .padding(.vertical, 10)
         .animation(.easeOut(duration: 0.15), value: Cloud.address(for: slot).isEmpty)
         .onChange(of: addressFocus) { was, now in
-            if was == slot, now != slot { Cloud.matchModelToAddress(slot) }
+            // Left without pressing return: the key is tried at the
+            // address as it now stands.
+            if was == slot, now != slot {
+                Cloud.matchModelToAddress(slot)
+                Task { await runCheck(slot) }
+            }
         }
     }
 
@@ -837,9 +852,12 @@ struct ProcessingView: View {
         let key = drafts[account] ?? ""
         guard !key.isEmpty, !Cloud.addressBlocked(slot) else { checks[account] = .unknown; return }
         checks[account] = .checking
-        let result = await Cloud.check(key: key, service: Cloud.service(for: slot), base: Cloud.address(for: slot))
-        // Changed while it was asked: that one is being asked about now.
-        guard drafts[account] == key else { return }
+        let service = Cloud.service(for: slot), base = Cloud.address(for: slot)
+        let result = await Cloud.check(key: key, service: service, base: base)
+        // Changed while it was asked (the key, the service or the
+        // address): that one is being asked about now.
+        guard drafts[account] == key, self.account(slot) == account,
+              Cloud.service(for: slot) == service, Cloud.address(for: slot) == base else { return }
         checks[account] = switch result {
         case .works: .works
         case .turnedDown: .fails

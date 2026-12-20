@@ -141,6 +141,7 @@ enum Trimmer {
         out.describedAt = r.describedAt
         out.describeTries = r.describeTries
         out.recordOnly = r.recordOnly
+        out.keepsAudio = r.keepsAudio
         out.locale = r.locale
         out.heardAt = r.heardAt
         // Nothing to tell anyone: it was ready before.

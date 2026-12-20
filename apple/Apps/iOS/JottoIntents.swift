@@ -340,7 +340,7 @@ struct GetAudioIntent: AppIntent {
         guard let r = LocalStore.shared.recordings[recording.id] else { throw IntentFailure.gone }
         // All of it, so not while it's still being recorded or its last
         // parts are on their way from the watch.
-        guard r.endedAt != nil, r.segmentCount.map({ r.segments.count >= $0 }) ?? true else { throw IntentFailure.audioComing }
+        guard r.audioIsAllHere else { throw IntentFailure.audioComing }
         let detail = try LocalStore.shared.session(r.id)
         let title = detail.title ?? Format.provisionalTitle(detail.startedAt)
         let name = String(TranscriptEntity.fileName(title: title, date: detail.startedAt, markdown: false).dropLast(4))
@@ -370,7 +370,8 @@ struct GetLatestTranscriptIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<TranscriptEntity> {
         guard let latest = LocalStore.shared.recordings.values
-            .filter({ $0.status == "ready" })
+            // One kept as audio only has no transcript to give.
+            .filter({ $0.status == "ready" && !$0.isRecordOnly })
             .max(by: { $0.startedAt < $1.startedAt }) else { throw IntentFailure.nothingYet }
         let item = titled(try LocalStore.shared.session(latest.id))
         let using = template?.template ?? SendTemplates.shared.preferred
@@ -484,6 +485,10 @@ struct StopRecordingIntent: AppIntent {
             Inbox.shared.askWatchToStop(live.id)
         } else {
             throw IntentFailure.notRecording
+        }
+        // Kept as audio only (Settings → Processing → Off): no transcript to promise.
+        if LocalStore.shared.recordings[id]?.recordOnly ?? AppConfig.shared.isRecordOnly {
+            return .result(value: RecordingEntity.started(id), dialog: "Stopped. The audio is saved.")
         }
         return .result(value: RecordingEntity.started(id), dialog: "Stopped. The transcript follows in about a minute.")
     }

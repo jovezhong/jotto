@@ -62,7 +62,7 @@ enum Cloud {
         case .transcribe: config.cloudService = service
         case .write: config.writeService = service
         }
-        // String(localized: "Other service") picked for the first time for this job, with
+        // "Other service" picked for the first time for this job, with
         // the other job already at an address: start from that one, key
         // and all, since it is most often the same service.
         if service == .compatible, key(for: slot) == nil {
@@ -75,7 +75,7 @@ enum Cloud {
         }
     }
 
-    /// The address typed for a job's String(localized: "Other service").
+    /// The address typed for a job's "Other service".
     @MainActor static func address(for slot: ModelSlot) -> String {
         slot == .transcribe ? config.cloudBaseURL : config.writeBaseURL
     }
@@ -88,7 +88,7 @@ enum Cloud {
     }
 
     /// Where a key is kept. One per service, so a service that does both
-    /// jobs takes one key for both; String(localized: "Other service") has one per job,
+    /// jobs takes one key for both; "Other service" has one per job,
     /// since each job can be at another address.
     static func account(_ service: Service, for slot: ModelSlot) -> String {
         service == .compatible && slot == .write ? "compatible.write" : service.rawValue
@@ -98,8 +98,17 @@ enum Cloud {
     /// to one it does, and an address left as it came, for a service
     /// outside China mainland, is emptied there.
     @MainActor static func settle() {
-        if config.cloudService != service(for: .transcribe) { config.cloudService = service(for: .transcribe) }
-        if config.writeService != service(for: .write) { config.writeService = service(for: .write) }
+        // The job goes back to this iPhone with it: the service that takes
+        // its place was never picked, and a key for it may be here from
+        // another time.
+        if config.cloudService != service(for: .transcribe) {
+            config.cloudService = service(for: .transcribe)
+            if config.transcribeWith == .service { config.transcribeWith = .phone }
+        }
+        if config.writeService != service(for: .write) {
+            config.writeService = service(for: .write)
+            if config.writeWith == .service { config.writeWith = .phone }
+        }
         guard StoreRegion.shared.isChinaMainland else { return }
         for slot in [ModelSlot.transcribe, .write]
         where provider(of: address(for: slot)).map(chinaProviders.contains) == false {
@@ -258,7 +267,18 @@ enum Cloud {
         }
         let all = compatibleSuggestions(slot)
         guard let here = provider(of: address(for: slot)) else { return all }
+        if let named = named(here, slot) { return named }
         return all.filter { $0.by == here } + all.filter { $0.by != here }
+    }
+
+    /// A service jotto also offers by name, typed in as an address: it
+    /// names its models its own way, so only its own are suggested.
+    static func named(_ provider: String, _ slot: ModelSlot) -> [Suggestion]? {
+        switch provider {
+        case "ElevenLabs": slot == .transcribe ? elevenLabsTranscribeModels : nil
+        case "OpenRouter": slot == .transcribe ? transcribeModels : writeModels
+        default: nil
+        }
     }
 
     /// The model in use for each job, on the service that job uses.
@@ -307,6 +327,15 @@ enum Cloud {
     @MainActor static func matchModelToAddress(_ slot: ModelSlot) {
         guard service(for: slot) == .compatible, let here = provider(of: address(for: slot)) else { return }
         let all = compatibleSuggestions(slot)
+        if let named = named(here, slot) {
+            // "gpt-transcribe" means nothing to ElevenLabs or OpenRouter:
+            // one left from another service gives way to this one's first.
+            if let first = named.first, !named.contains(where: { $0.id == model(for: slot) }),
+               model(for: slot).isEmpty || all.contains(where: { $0.id == model(for: slot) }) {
+                setModel(first.id, for: slot)
+            }
+            return
+        }
         if let picked = all.first(where: { $0.id == model(for: slot) }), picked.by != here,
            let own = all.first(where: { $0.by == here }) {
             setModel(own.id, for: slot)
@@ -338,8 +367,10 @@ enum Cloud {
 
     /// Recordings are heard by a service.
     @MainActor static var hears: Bool { uses(.transcribe) }
-    /// Titles and tidying are written by a service.
-    @MainActor static var writes: Bool { uses(.write) }
+    /// Titles and tidying are written by a service. Not with speech to
+    /// text off: Settings says nothing is tidied then, so a recording
+    /// transcribed on its own (its ⋯ menu) stays on this iPhone for both.
+    @MainActor static var writes: Bool { uses(.write) && !config.isRecordOnly }
 
     @MainActor static func key(for slot: ModelSlot) -> String? {
         // Read so views that show where audio goes redraw when one is
@@ -403,7 +434,7 @@ enum Cloud {
         let service: Service
         /// OpenRouter, picked or at its address under Other service: its
         /// requests take audio as JSON, and a reasoning setting of its own.
-        var isOpenRouter: Bool { service == .openRouter || base.host()?.lowercased().hasSuffix("openrouter.ai") == true }
+        var isOpenRouter: Bool { service == .openRouter || Cloud.provider(of: base.absoluteString) == "OpenRouter" }
         /// Alibaba Cloud's, picked or at its address: Qwen3-ASR there hears
         /// audio sent in a chat request, and models that can think are told not to.
         var isBailian: Bool { service == .bailian || Cloud.provider(of: base.absoluteString) == "Alibaba Cloud" }
@@ -810,6 +841,28 @@ enum Cloud {
         return Transcription(text: text, language: language, segments: nil, words: nil, languageCode: nil)
     }
 
+    /// Whether a space goes between two words, by the characters that
+    /// meet: yes in writing that spaces its words (Latin, Cyrillic,
+    /// Greek, Hangul, Arabic, Devanagari…), no inside Chinese, Japanese
+    /// or Thai, and yes where either meets a Latin letter or a digit.
+    static func spaced(_ before: Character?, _ after: Character?) -> Bool {
+        guard let before, let after, !before.isWhitespace, !after.isWhitespace else { return false }
+        let latin = { (c: Character) in c.isASCII && (c.isLetter || c.isNumber) }
+        // A full stop or a comma sits against the word before it.
+        if after.isPunctuation, !"¿¡([{\"'“‘«#@".contains(after) { return false }
+        if latin(before) || latin(after) { return true }
+        return !unspaced(before) && !unspaced(after)
+    }
+
+    /// Chinese, Japanese, Thai, Lao, Khmer and Burmese, and the
+    /// punctuation and full-width forms that go with them.
+    private static func unspaced(_ c: Character) -> Bool {
+        guard let v = c.unicodeScalars.first?.value else { return false }
+        return (0x0E00...0x0EFF).contains(v) || (0x1000...0x109F).contains(v) || (0x1780...0x17FF).contains(v)
+            || (0x2E80...0x30FF).contains(v) || (0x3400...0x4DBF).contains(v) || (0x4E00...0x9FFF).contains(v)
+            || (0xF900...0xFAFF).contains(v) || (0xFF00...0xFFEF).contains(v) || (0x20000...0x3FFFF).contains(v)
+    }
+
     /// A transcription answer, read: its phrases and the language heard,
     /// or nil when it isn't one.
     static func read(_ answer: Data, duration: Double) -> (phrases: [Phrase], language: String?)? {
@@ -822,8 +875,21 @@ enum Cloud {
     /// segments, else the whole text as one phrase.
     static func phrases(_ t: Transcription, duration: Double) -> [Phrase] {
         // ElevenLabs lists the gap after each word as a word of its own,
-        // and any laugh it tagged as one: only the said parts are kept.
+        // and any laugh it tagged as one: only the said parts are kept,
+        // and the gaps say where a space goes.
         let said = t.words?.filter { $0.type == nil || $0.type == "word" }
+        let listsGaps = t.words?.contains { $0.type == "spacing" } == true
+        var gapBefore: Set<Int> = []
+        if listsGaps {
+            var count = 0, gap = false
+            for w in t.words ?? [] {
+                if w.type == "spacing" { gap = true } else if w.type == nil || w.type == "word" {
+                    if gap { gapBefore.insert(count) }
+                    gap = false
+                    count += 1
+                }
+            }
+        }
         let segments = t.segments ?? []
         if let words = said, !words.isEmpty, !segments.contains(where: { $0.speaker != nil }),
            words.contains(where: { $0.speaker != nil }) || segments.isEmpty {
@@ -837,12 +903,13 @@ enum Cloud {
                 out += Sentences.phrases(run).map { Phrase(start: $0.start, end: $0.end, text: $0.text, speaker: speaker) }
                 run = []
             }
-            for w in words {
+            for (i, w) in words.enumerated() {
                 if w.speaker?.value != speaker, !run.isEmpty { flush() }
                 speaker = w.speaker?.value
-                // Latin words keep a space between them; CJK doesn't.
-                let latin = { (c: Character?) in c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
-                let text = !previous.isEmpty && (latin(w.word.first) || latin(previous.last)) && !w.word.hasPrefix(" ") ? " " + w.word : w.word
+                // A space where the service listed a gap; where it lists
+                // none at all, wherever the writing has one (`spaced`).
+                let space = listsGaps ? gapBefore.contains(i) : spaced(previous.last, w.word.first)
+                let text = !previous.isEmpty && space && !w.word.hasPrefix(" ") ? " " + w.word : w.word
                 previous = w.word
                 let start = w.start ?? clock
                 clock = max(start, w.end ?? start)

@@ -109,13 +109,14 @@ final class LiveActivities {
     }
 
     private func state(for id: String) -> RecordingActivity.ContentState {
-        guard let r = LocalStore.shared.recordings[id] else { return .init() }
+        guard let r = LocalStore.shared.recordings[id] else { return .init(audioOnly: AppConfig.shared.isRecordOnly) }
         let last = LocalStore.transcript(r).last { $0.backchannel != true }
         return .init(
             moments: r.marks.count,
             sections: r.sections?.count ?? 0,
             sectionOpen: Pipeline.shared.openSections[id] != nil,
-            lastLine: last.map { String(($0.clean ?? $0.text).suffix(60)) }
+            lastLine: last.map { String(($0.clean ?? $0.text).suffix(60)) },
+            audioOnly: r.isRecordOnly
         )
     }
 }

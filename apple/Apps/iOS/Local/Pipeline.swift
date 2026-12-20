@@ -20,6 +20,9 @@ final class Pipeline {
     /// What they wait on is a key or an address that doesn't work: nothing
     /// is running, and it won't clear by itself.
     private(set) var waitingNeedsKey = false
+    /// The service that tidies and titles turned its key down: said on
+    /// the transcript in place of "Formatting", until one works.
+    private(set) var writingNeedsKey: String?
     /// What's waiting is a speech model that didn't come: worth a Try again.
     private(set) var modelsStuck = false
 
@@ -91,7 +94,9 @@ final class Pipeline {
     /// watch's nudge gives, so the first part isn't held up by it, and keep
     /// it loaded while parts are still to come (`QwenEngine.hold`).
     private func warmUp() {
-        guard AppConfig.shared.usesQwen, !Cloud.hears, SpeechPack.shared.state == .ready else { return }
+        // Nothing is heard with speech to text off: no model to load.
+        guard AppConfig.shared.usesQwen, !Cloud.hears, !AppConfig.shared.isRecordOnly,
+              SpeechPack.shared.state == .ready else { return }
         QwenEngine.shared.hold(true)
         let time = BackgroundTime(step: "warm up")
         Task {
@@ -200,8 +205,9 @@ final class Pipeline {
     /// rather than once that time has run out. A recording that will fit
     /// gets just its "ready" notice.
     private func askToOpenIfTooMuch(_ id: String) {
+        // Audio only: nothing to hear, so nothing to open jotto for.
         guard UIApplication.shared.applicationState == .background, !keptRunning,
-              let r = store.recordings[id], let count = r.segmentCount else { return }
+              let r = store.recordings[id], !r.isRecordOnly, let count = r.segmentCount else { return }
         let toHear = count - r.segments.values.filter { $0.phrases != nil || $0.failed != nil }.count
         let coldModel = AppConfig.shared.usesQwen && !Cloud.hears && !QwenEngine.shared.isLoaded
         guard toHear >= 3 || (coldModel && toHear > 0) else { return }
@@ -235,6 +241,9 @@ final class Pipeline {
         if AppConfig.shared.isRecordOnly { prepared = false }
         store.update(id, startedAt: r.startedAt) { r in
             for i in r.segments.keys { r.segments[i]?.phrases = nil; r.segments[i]?.failed = nil }
+            // Audio only until now: the audio is all it has until this
+            // gives it text, so it isn't cleared out meanwhile (`polish`).
+            if r.isRecordOnly { r.keepsAudio = true }
             r.recordOnly = false
             r.locale = language
             r.clean = [:]
@@ -272,8 +281,11 @@ final class Pipeline {
                 tidyFailed = []
                 transcriberNotReady = false
                 deferred = []
-                await prepareIfNeeded()
+                // Before getting the model ready: with speech to text
+                // off that is skipped unless there is a part to hear, and
+                // the parts tried again here are such parts.
                 retryFailedOnce()
+                await prepareIfNeeded()
                 await redoSlowedRecordings()
                 refreshLayouts()
                 closeAbandoned()
@@ -297,7 +309,7 @@ final class Pipeline {
             awake?.end()
             awake = nil
             PlaceTracker.shared.update("idle")
-            QwenEngine.shared.hold(store.recordings.values.contains { $0.endedAt == nil && $0.imported == nil } || partsToHear > 0 || partsComing)
+            QwenEngine.shared.hold(store.recordings.values.contains { $0.endedAt == nil && $0.imported == nil && !$0.isRecordOnly } || partsToHear > 0 || partsComing)
             letGoOfModelIfIdle()
             // Waiting on a last part: look again once it's no longer expected.
             if partsComing { runAgain(at: Date.now.addingTimeInterval(Self.partsGrace + 1)) }
@@ -791,6 +803,13 @@ final class Pipeline {
     /// anything that was waiting for it.
     func languageChanged() {
         prepared = false
+        // A key or a service may have changed: ask again now, not after
+        // the pause a turned-down key was given.
+        if writingNeedsKey != nil {
+            writingNeedsKey = nil
+            modelNotBefore = nil
+            modelBackoff = 0
+        }
         run()
     }
 
@@ -802,10 +821,12 @@ final class Pipeline {
         // Record only, and nothing from before it was picked still to
         // hear: no speech model to get ready. (Parts of a recording that
         // began while transcription was on are heard on this iPhone.)
+        // Not marked as done, so it is got ready once there is a part.
         if AppConfig.shared.isRecordOnly, partsToHear == 0 {
             waiting = nil
             waitingNeedsKey = false
             modelsStuck = false
+            prepared = false
             return
         }
         // Qwen3-ASR (or your own key's service) hears the language itself.
@@ -1023,7 +1044,12 @@ final class Pipeline {
             }
 
         case let .polish(id):
-            guard let r = store.recordings[id] else { return }
+            guard var r = store.recordings[id] else { return }
+            if r.keepsAudio == true {
+                store.update(id, startedAt: r.startedAt) { $0.settleTranscribedLater() }
+                guard let settled = store.recordings[id] else { return }
+                r = settled
+            }
             if r.isRecordOnly {
                 // No words, no clean-up, no title from text: just the audio,
                 // ready as soon as it's all here. It goes by its time of
@@ -1098,6 +1124,7 @@ final class Pipeline {
                     $0.describedAt = .now
                 }
                 modelBackoff = 0
+                writingNeedsKey = nil
                 tidyRun += 1
                 notifyUnlessFormatting(id)
             } catch {
@@ -1184,6 +1211,7 @@ final class Pipeline {
     /// from a quarter of a minute up to two as it keeps saying so, then
     /// carry on by themselves rather than at the next launch.
     private func modelBusy(_ what: String, _ id: String, _ error: Error) {
+        if let failure = error as? Cloud.Failure, failure.needsTheKey { writingNeedsKey = failure.localizedDescription }
         modelBackoff = min(120, max(15, modelBackoff * 2))
         let until = Date.now.addingTimeInterval(modelBackoff)
         modelNotBefore = until
@@ -1207,6 +1235,7 @@ final class Pipeline {
             // A short one never reaches the model.
             if Sentences.units(rough) >= 4 {
                 modelBackoff = 0
+                writingNeedsKey = nil
                 tidyRun += 1
             }
             changed()

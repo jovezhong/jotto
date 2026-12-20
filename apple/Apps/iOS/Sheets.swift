@@ -146,9 +146,9 @@ struct SendPanel: View {
                 }
             }
 
-            // Audio only: the place rides along in the file, so there's
-            // nothing to switch.
-            if let placeDetail, !audioOnly {
+            // Audio only too: the place goes in the file itself, and that
+            // is as much the sender's to decide as it is beside a transcript.
+            if let placeDetail {
                 Rectangle().fill(Color.jSheetHairline).frame(height: 1)
                 Toggle(isOn: placeBinding) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -191,7 +191,9 @@ struct SendPanel: View {
                     .background(Color.jText, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(exporting)
+                // Audio only, and the file couldn't be made: nothing to send.
+                .disabled(exporting || (audioOnly && audioFile == nil))
+                .opacity(audioOnly && !exporting && audioFile == nil ? 0.4 : 1)
             }
             .padding(.top, 8)
         }

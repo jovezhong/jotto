@@ -175,7 +175,7 @@ struct DayPicker: View {
             closeDrawer?()
         } label: {
             VStack(spacing: 2) {
-                let number = date.formatted(.dateTime.day())
+                let number = Calendar.current.component(.day, from: date).formatted()
                 Text(number)
                     .font(.system(size: 16, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Color.jBg : muted ? Color.jText5 : Color.jText)

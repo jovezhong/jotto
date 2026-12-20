@@ -620,8 +620,13 @@ struct TranscriptView: View {
         // A key or address that doesn't work: nothing is running, and no
         // amount of waiting changes it. Said as something to fix, not as
         // work in hand.
-        let needsKey = detail.status == "processing" && Pipeline.shared.waitingNeedsKey
-        let note: String? = if let tidying {
+        // The same for the service that tidies: the transcript is all
+        // here, and its key is what stands between it and being tidied.
+        let writingKey = tidying != nil ? Pipeline.shared.writingNeedsKey : nil
+        let needsKey = (detail.status == "processing" && Pipeline.shared.waitingNeedsKey) || writingKey != nil
+        let note: String? = if let writingKey {
+            writingKey
+        } else if let tidying {
             String(localized: "Formatting · \(tidying.done) of \(tidying.total)")
         } else { switch detail.status {
         case "recording":
@@ -754,7 +759,7 @@ struct TranscriptView: View {
                     Text("Nothing to write down")
                         .font(.rowTitle)
                         .foregroundStyle(Color.jText)
-                    Text("jotto couldn't make out any words. If people spoke another language, change it in Settings → Language.")
+                    Text("jotto couldn't make out any words. If people spoke another language, change it in Settings → Processing → Languages.")
                         .font(.summary)
                         .foregroundStyle(Color.jText2)
                         .lineSpacing(3)

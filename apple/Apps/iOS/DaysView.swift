@@ -436,9 +436,10 @@ struct DaysView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 0) {
             dayButton
-            if entries.contains(where: { $0.state != .live }) {
+            if entries.contains(where: { $0.state != .live && !$0.recordOnly }) {
                 // Everything from this day in one go: the template's
-                // instruction once, then each recording in order.
+                // instruction once, then each recording in order. Not on
+                // a day of audio only: there would be no text to send.
                 CircleIconButton(glyph: .send, label: String(localized: "Send the day")) { Task { await shareDay() } }
                     .padding(.leading, 12)
                     .padding(.trailing, 20)
@@ -594,7 +595,9 @@ struct WeekStrip: View {
                 return Day(
                     date: date,
                     letter: date.formatted(.dateTime.weekday(.narrow)),
-                    number: date.formatted(.dateTime.day()),
+                    // The bare number in every language: Chinese would say
+                    // "19日", which the day capsule was never measured for.
+                    number: calendar.component(.day, from: date).formatted(),
                     label: date.formatted(date: .complete, time: .omitted)
                 )
             }

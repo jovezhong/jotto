@@ -92,9 +92,7 @@ struct StartRecordingPage: View {
         case .other: AttributedString(localized: "**Also**  the Smart Stack, or say “Record with jotto”.")
         default: AttributedString(localized: "**Also**  jotto on your watch face or Smart Stack, or say “Record with jotto”.")
         }
-        for run in line.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
-            line[run.range].foregroundColor = Color.jText
-        }
+        line = line.marked(.scaled(14, .semibold, relativeTo: .subheadline), color: .jText)
         return Text(line)
     }
 
@@ -115,9 +113,9 @@ struct StartRecordingPage: View {
         return Section(view: AnyView(
             WaySection(title: String(localized: "Action Button"), tag: tag, tagIsAccent: ways != .unknown,
                        text: String(localized: "Works from anywhere, even when jotto isn’t open. On your watch:"),
-                       steps: [Text("Open **Settings › Action Button**"),
-                               Text("Tap **Action**, then **jotto**"),
-                               Text("Choose **Record or Mark**")])
+                       steps: [AttributedString(localized: "Open **Settings › Action Button**"),
+                               AttributedString(localized: "Tap **Action**, then **jotto**"),
+                               AttributedString(localized: "Choose **Record or Mark**")])
         ))
     }
 
@@ -135,9 +133,9 @@ struct StartRecordingPage: View {
                        text: ways == .other(doubleTap: false)
                            ? String(localized: "One tap opens jotto ready to go. On your watch:")
                            : String(localized: "One tap opens jotto ready to go, then double tap. On your watch:"),
-                       steps: [Text("Touch and hold the face, tap **Edit**"),
-                               Text("Swipe to **Complications**, tap a spot"),
-                               Text("Choose **jotto**")])
+                       steps: [AttributedString(localized: "Touch and hold the face, tap **Edit**"),
+                               AttributedString(localized: "Swipe to **Complications**, tap a spot"),
+                               AttributedString(localized: "Choose **jotto**")])
         ))
     }
 
@@ -233,13 +231,29 @@ private extension WatchWays {
     var isUltra: Bool { if case .ultra = self { true } else { false } }
 }
 
+private extension AttributedString {
+    /// A sentence put into another language whole, with its **marked**
+    /// words in the design's own weight (and colour): Markdown's bold is
+    /// heavier than the semibold these were drawn in.
+    func marked(_ font: Font, color: Color? = nil) -> AttributedString {
+        var line = self
+        let strong = line.runs.filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }.map(\.range)
+        for range in strong {
+            line[range].inlinePresentationIntent = nil
+            line[range].font = font
+            if let color { line[range].foregroundColor = color }
+        }
+        return line
+    }
+}
+
 /// One way in: its name, a tag on the right, what it does, and numbered steps.
 private struct WaySection: View {
     let title: String
     let tag: String
     var tagIsAccent = false
     let text: String
-    var steps: [Text] = []
+    var steps: [AttributedString] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -268,7 +282,7 @@ private struct WaySection: View {
                                 .foregroundStyle(last ? Color.white : Color.jText)
                                 .frame(width: 24, height: 24)
                                 .background(last ? Color.jLive : Color.jFill, in: Circle())
-                            step
+                            Text(step.marked(.scaled(15, .semibold, relativeTo: .subheadline)))
                                 .font(.summary)
                                 .foregroundStyle(Color.jText)
                         }
