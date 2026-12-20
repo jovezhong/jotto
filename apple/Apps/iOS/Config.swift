@@ -54,6 +54,12 @@ final class AppConfig {
     /// Record only: no transcription, no title from text, just the audio.
     var isRecordOnly: Bool { speechModel == .recordOnly }
 
+    /// Bumped when a service's key is saved or removed. The Keychain
+    /// can't be observed, and what Settings says about processing
+    /// depends on whether there is a key, so reading this is how a
+    /// view that shows it redraws once one is saved.
+    var keyRevision = 0
+
     /// "Your own API key" chosen in Processing (the key is in the Keychain).
     var usesOwnKey: Bool {
         didSet { UserDefaults.standard.set(usesOwnKey, forKey: "usesOwnKey") }
@@ -87,6 +93,10 @@ final class AppConfig {
     var siliconFlowWriteModel: String {
         didSet { UserDefaults.standard.set(siliconFlowWriteModel, forKey: "siliconFlowWriteModel") }
     }
+    /// And on ElevenLabs, which only hears.
+    var elevenLabsTranscribeModel: String {
+        didSet { UserDefaults.standard.set(elevenLabsTranscribeModel, forKey: "elevenLabsTranscribeModel") }
+    }
     /// And on Alibaba Cloud's Bailian, also from the App Store in China mainland.
     var bailianTranscribeModel: String {
         didSet { UserDefaults.standard.set(bailianTranscribeModel, forKey: "bailianTranscribeModel") }
@@ -107,6 +117,7 @@ final class AppConfig {
         compatibleWriteModel = defaults.string(forKey: "compatibleWriteModel") ?? Cloud.defaultCompatibleWriteModel
         siliconFlowTranscribeModel = defaults.string(forKey: "siliconFlowTranscribeModel") ?? Cloud.defaultSiliconFlowTranscribeModel
         siliconFlowWriteModel = defaults.string(forKey: "siliconFlowWriteModel") ?? Cloud.defaultSiliconFlowWriteModel
+        elevenLabsTranscribeModel = defaults.string(forKey: "elevenLabsTranscribeModel") ?? Cloud.defaultElevenLabsTranscribeModel
         bailianTranscribeModel = defaults.string(forKey: "bailianTranscribeModel") ?? Cloud.defaultBailianTranscribeModel
         bailianWriteModel = defaults.string(forKey: "bailianWriteModel") ?? Cloud.defaultBailianWriteModel
         // Before 2026-11-11 there was one language, or Automatic (none).

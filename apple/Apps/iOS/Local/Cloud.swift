@@ -11,23 +11,26 @@ import Security
 /// Keychain, and audio goes from the phone straight to that service.
 enum Cloud {
     enum Service: String, CaseIterable, Identifiable {
-        case openRouter, bailian, siliconFlow, compatible
+        case openRouter, elevenLabs, bailian, siliconFlow, compatible
         var id: String { rawValue }
         var name: String {
             switch self {
             case .openRouter: "OpenRouter"
+            case .elevenLabs: "ElevenLabs"
             case .bailian: "Bailian"
             case .siliconFlow: "SiliconFlow"
             case .compatible: "Other service"
             }
         }
+        /// "an OpenRouter key", "an ElevenLabs key", "a Bailian key".
+        var article: String { "AEIOU".contains(name.first ?? " ") ? "an" : "a" }
     }
 
     /// The services to choose from where this iPhone's App Store is: one
-    /// with a key for everything (two in China mainland), and one at an
-    /// address you enter.
+    /// with a key for everything (two in China mainland), one that only
+    /// hears, and one at an address you enter.
     @MainActor static var services: [Service] {
-        StoreRegion.shared.isChinaMainland ? [.bailian, .siliconFlow, .compatible] : [.openRouter, .compatible]
+        StoreRegion.shared.isChinaMainland ? [.bailian, .siliconFlow, .compatible] : [.openRouter, .elevenLabs, .compatible]
     }
 
     /// The service picked, or the store's own where it isn't offered.
@@ -113,6 +116,19 @@ enum Cloud {
         .init(id: "deepseek-ai/DeepSeek-V4-Pro", name: "DeepSeek V4 Pro"),
         .init(id: "zai-org/GLM-5.3", name: "GLM-5.3"),
     ]
+    /// On ElevenLabs: its speech-to-text endpoint, which only hears.
+    /// Scribe v3 is the newer of the two, and the one this is set up for:
+    /// it takes the language hints and the number format, and hears an
+    /// accent or a mixed pair more readily than v2. Both tell speakers
+    /// apart and give times for each word.
+    static let elevenLabsTranscribeModels: [Suggestion] = [
+        .init(id: "scribe_v3", name: "Scribe v3"),
+        .init(id: "scribe_v2", name: "Scribe v2"),
+    ]
+    static let defaultElevenLabsTranscribeModel = "scribe_v3"
+    /// The speech-to-text endpoint itself; the key goes in `xi-api-key`.
+    static let elevenLabsBase = "https://api.elevenlabs.io/v1/speech-to-text"
+
     static let defaultSiliconFlowTranscribeModel = "Qwen/Qwen3-ASR-1.7B"
     static let defaultSiliconFlowWriteModel = "deepseek-ai/DeepSeek-V4-Flash"
     static let siliconFlowBase = "https://api.siliconflow.cn/v1"
@@ -154,6 +170,7 @@ enum Cloud {
         if on("aliyuncs.com") { return "Alibaba Cloud" }
         if on("siliconflow.cn") { return "SiliconFlow" }
         if on("openrouter.ai") { return "OpenRouter" }
+        if on("elevenlabs.io") { return "ElevenLabs" }
         return nil
     }
 
@@ -167,6 +184,10 @@ enum Cloud {
         return abroad.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
+    /// A service that only hears: no titles, no tidying, so the writing
+    /// model below is left to itself.
+    static func onlyHears(_ service: Service) -> Bool { service == .elevenLabs }
+
     /// The address entered can't be used where this iPhone's App Store is.
     @MainActor static var addressBlocked: Bool {
         service == .compatible && StoreRegion.shared.isChinaMainland && isAbroad(config.cloudBaseURL)
@@ -177,6 +198,7 @@ enum Cloud {
     @MainActor static func suggestions(_ slot: ModelSlot) -> [Suggestion] {
         switch service {
         case .openRouter: return slot == .transcribe ? transcribeModels : writeModels
+        case .elevenLabs: return slot == .transcribe ? elevenLabsTranscribeModels : []
         case .bailian: return slot == .transcribe ? bailianTranscribeModels : bailianWriteModels
         case .siliconFlow: return slot == .transcribe ? siliconFlowTranscribeModels : siliconFlowWriteModels
         case .compatible: break
@@ -190,6 +212,7 @@ enum Cloud {
     @MainActor static var transcribeModel: String {
         switch service {
         case .openRouter: config.transcribeModel
+        case .elevenLabs: config.elevenLabsTranscribeModel
         case .bailian: config.bailianTranscribeModel
         case .siliconFlow: config.siliconFlowTranscribeModel
         case .compatible: config.compatibleTranscribeModel
@@ -198,6 +221,8 @@ enum Cloud {
     @MainActor static var writeModel: String {
         switch service {
         case .openRouter: config.writeModel
+        // Its endpoint only hears: the writing model is never asked for.
+        case .elevenLabs: config.writeModel
         case .bailian: config.bailianWriteModel
         case .siliconFlow: config.siliconFlowWriteModel
         case .compatible: config.compatibleWriteModel
@@ -208,6 +233,8 @@ enum Cloud {
         switch (service, slot) {
         case (.openRouter, .transcribe): config.transcribeModel = model
         case (.openRouter, .write): config.writeModel = model
+        case (.elevenLabs, .transcribe): config.elevenLabsTranscribeModel = model
+        case (.elevenLabs, .write): break
         case (.bailian, .transcribe): config.bailianTranscribeModel = model
         case (.bailian, .write): config.bailianWriteModel = model
         case (.siliconFlow, .transcribe): config.siliconFlowTranscribeModel = model
@@ -255,13 +282,25 @@ enum Cloud {
         config.usesOwnKey && !config.isRecordOnly && key != nil && !addressBlocked
     }
 
-    @MainActor static var key: String? { Keychain.read(account: service.rawValue) }
+    /// On, and the service writes as well as hears. ElevenLabs only
+    /// hears, so its titles and tidying stay on this iPhone.
+    @MainActor static var canWrite: Bool { isOn && !onlyHears(service) }
+
+    @MainActor static var key: String? {
+
+
+        // Read so views that show where audio goes redraw when one is
+        // saved: the Keychain itself can't be observed.
+        _ = config.keyRevision
+        return Keychain.read(account: service.rawValue)
+    }
 
     @MainActor static var baseURL: URL? { baseURL(for: service) }
 
     @MainActor static func baseURL(for service: Service) -> URL? {
         switch service {
         case .openRouter: URL(string: "https://openrouter.ai/api/v1")
+        case .elevenLabs: URL(string: elevenLabsBase)
         case .bailian: URL(string: bailianBase)
         case .siliconFlow: URL(string: siliconFlowBase)
         case .compatible:
@@ -271,15 +310,28 @@ enum Cloud {
     }
 
     enum Failure: LocalizedError {
-        case noKey, badAddress, rejected, unreachable(String), refused(String), unreadable
+        case noKey, badAddress, rejected(String?), unreachable(String), refused(String), unreadable
         var errorDescription: String? {
             switch self {
             case .noKey: "No API key yet. Add one in Settings → Processing."
             case .badAddress: "The service address doesn't look right. Check it in Settings → Processing."
-            case .rejected: "The API key was turned down. Check it in Settings → Processing."
+            // In the service's own words when it gave any ("Invalid API
+            // key"), and short either way: the Days row gives it one line.
+            case let .rejected(why):
+                (why?.isEmpty == false ? why! : "API key didn't work") + " · Settings → Processing"
             case let .unreachable(why): "Couldn't reach the transcription service. \(why)"
             case let .refused(why): why
             case .unreadable: "The service's answer couldn't be read."
+            }
+        }
+
+        /// Waiting won't clear this: only the person can, by putting in a
+        /// key or an address that works. The parts that were waiting go on
+        /// as soon as it's fixed, without asking again.
+        var needsTheKey: Bool {
+            switch self {
+            case .rejected, .noKey, .badAddress: true
+            case .unreachable, .refused, .unreadable: false
             }
         }
 
@@ -304,6 +356,9 @@ enum Cloud {
         /// Alibaba Cloud's, picked or at its address: Qwen3-ASR there hears
         /// audio sent in a chat request, and models that can think are told not to.
         var isBailian: Bool { service == .bailian || Cloud.provider(of: base.absoluteString) == "Alibaba Cloud" }
+        /// ElevenLabs, picked or at its address: its own endpoint, its own
+        /// `xi-api-key` header, and a form rather than the OpenAI shape.
+        var isElevenLabs: Bool { service == .elevenLabs || Cloud.provider(of: base.absoluteString) == "ElevenLabs" }
     }
 
     @MainActor private static func endpoint() throws -> Endpoint {
@@ -324,18 +379,32 @@ enum Cloud {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200..<300: return data
-        case 401, 403: throw Failure.rejected
+        case 401, 403: throw Failure.rejected(said(data))
         case 408, 429, 500...599: throw Failure.unreachable("It answered \(status); jotto will try again.")
         default:
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-                .flatMap { ($0["error"] as? [String: Any])?["message"] as? String ?? $0["error"] as? String }
-            throw Failure.refused(message ?? "The service answered \(status).")
+            throw Failure.refused(said(data) ?? "The service answered \(status).")
         }
+    }
+
+    /// What the service said went wrong, for services that say: the
+    /// OpenAI shape puts it in "error", ElevenLabs in "detail".
+    private static func said(_ data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let error = object["error"] as? [String: Any], let why = error["message"] as? String { return why }
+        if let error = object["error"] as? String { return error }
+        if let detail = object["detail"] as? [String: Any], let why = detail["message"] as? String { return why }
+        if let detail = object["detail"] as? String { return detail }
+        return nil
     }
 
     private static func authorized(_ url: URL, _ endpoint: Endpoint) -> URLRequest {
         var request = URLRequest(url: url)
-        request.setValue("Bearer \(endpoint.key)", forHTTPHeaderField: "Authorization")
+        // ElevenLabs takes its key in a header of its own, not a bearer token.
+        if endpoint.isElevenLabs {
+            request.setValue(endpoint.key, forHTTPHeaderField: "xi-api-key")
+        } else {
+            request.setValue("Bearer \(endpoint.key)", forHTTPHeaderField: "Authorization")
+        }
         if endpoint.isOpenRouter {
             request.setValue("jotto", forHTTPHeaderField: "X-Title")
         }
@@ -350,6 +419,10 @@ enum Cloud {
     static func check(key: String, service: Service, base: String) async -> Check {
         let address = switch service {
         case .openRouter: "https://openrouter.ai/api/v1/key"
+        // Its account, which answers nothing without a key. Its list of
+        // voices won't do: that answers 200 with no key at all, so a key
+        // that never reached it would still look like one that works.
+        case .elevenLabs: "https://api.elevenlabs.io/v1/user"
         case .bailian: bailianBase + "/models"
         case .siliconFlow: siliconFlowBase + "/models"
         // OpenRouter's list of models is open to anyone: its key check instead.
@@ -358,7 +431,12 @@ enum Cloud {
         }
         guard let url = URL(string: address), url.scheme?.hasPrefix("http") == true, url.host() != nil else { return .turnedDown }
         var request = URLRequest(url: url)
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        // ElevenLabs wants its key in `xi-api-key`, and would call a bearer token a miss.
+        if service == .elevenLabs || provider(of: base) == "ElevenLabs" {
+            request.setValue(key, forHTTPHeaderField: "xi-api-key")
+        } else {
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        }
         request.timeoutInterval = 20
         guard let (_, response) = try? await URLSession.shared.data(for: request) else { return .unanswered }
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
@@ -383,6 +461,31 @@ enum Cloud {
             let start: Double
             let end: Double
             let speaker: Label?
+            /// "word", "spacing" or "audio_event" from ElevenLabs; others say nothing.
+            let type: String?
+
+            private enum CodingKeys: String, CodingKey {
+                case word, text, start, end, speaker, speakerID = "speaker_id", type
+            }
+
+            /// ElevenLabs calls a word's own text `text`, and its speaker
+            /// `speaker_id`; the OpenAI shape says `word` and `speaker`.
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                if let said = try c.decodeIfPresent(String.self, forKey: .word) {
+                    word = said
+                } else {
+                    word = try c.decode(String.self, forKey: .text)
+                }
+                start = try c.decode(Double.self, forKey: .start)
+                end = try c.decode(Double.self, forKey: .end)
+                if let who = try c.decodeIfPresent(Label.self, forKey: .speaker) {
+                    speaker = who
+                } else {
+                    speaker = try c.decodeIfPresent(Label.self, forKey: .speakerID)
+                }
+                type = try c.decodeIfPresent(String.self, forKey: .type)
+            }
         }
         /// Speakers come as numbers from some services and strings from others.
         struct Label: Decodable {
@@ -390,6 +493,7 @@ enum Cloud {
             init(from decoder: Decoder) throws {
                 let c = try decoder.singleValueContainer()
                 if let n = try? c.decode(Int.self) { value = String(n) }
+                // "speaker_0" from ElevenLabs, "0" from some others.
                 else { value = try c.decode(String.self).replacingOccurrences(of: "speaker_", with: "") }
             }
         }
@@ -397,6 +501,16 @@ enum Cloud {
         let language: String?
         let segments: [Segment]?
         let words: [Word]?
+
+        /// ElevenLabs names the language it heard `language_code`; the
+        /// OpenAI shape names it `language`.
+        var heard: String? { language ?? languageCode }
+        let languageCode: String?
+
+        enum CodingKeys: String, CodingKey {
+            case text, language, segments, words
+            case languageCode = "language_code"
+        }
     }
 
     /// One part's audio, as phrases with times (and speakers, where the
@@ -408,7 +522,10 @@ enum Cloud {
         let data: Data
         if endpoint.isBailian, model.lowercased().contains("asr") {
             let t = try await transcribeInChat(url, model: model, endpoint: endpoint)
-            return (try await spread(phrases(t, duration: duration), url: url), t.language)
+            return (try await spread(phrases(t, duration: duration), url: url), t.heard)
+        } else if endpoint.isElevenLabs {
+            let t = try await transcribeOnElevenLabs(url, model: model, endpoint: endpoint)
+            return (phrases(t, duration: duration), t.heard)
         } else if endpoint.isOpenRouter {
             let wav = wavOnly.contains(model)
             let audio = try await Task.detached { try wav ? Self.wav(from: url) : Data(contentsOf: url) }.value
@@ -484,7 +601,54 @@ enum Cloud {
         guard let t = try? JSONDecoder().decode(Transcription.self, from: data) else { throw Failure.unreadable }
         let out = phrases(t, duration: duration)
         let timed = !(t.segments?.isEmpty ?? true) || !(t.words?.isEmpty ?? true)
-        return (timed ? out : try await spread(out, url: url), t.language)
+        return (timed ? out : try await spread(out, url: url), t.heard)
+    }
+
+    // MARK: ElevenLabs
+
+    /// One part to ElevenLabs' speech-to-text endpoint: a form with the
+    /// audio and the model, the key in `xi-api-key`. Set up for hearing a
+    /// conversation rather than dictation: speakers told apart, numbers as
+    /// figures, the sounds between words left out, the words timed.
+    private static func transcribeOnElevenLabs(_ url: URL, model: String, endpoint: Endpoint) async throws -> Transcription {
+        let audio = try await Task.detached { try Data(contentsOf: url) }.value
+        let boundary = "jotto-\(UUID().uuidString)"
+        // What a conversation wants, and what both models take: a time for
+        // every word, each speaker told apart, and the sounds between words
+        // (a laugh, a cough) left out rather than read back as words.
+        // Fillers stay, as they would by default: the audio is transcribed,
+        // not tidied, and the tidy-up is a separate step.
+        let shared: [(String, String)] = [
+            ("model_id", model),
+            ("timestamps_granularity", "word"),
+            ("diarize", "true"),
+            ("tag_audio_events", "false"),
+        ]
+        // Scribe v3 alone takes the numbers setting; v2 turns it down, and
+        // is asked again without it.
+        let fields = model == "scribe_v3" ? shared + [("numbers_format", "digits")] : shared
+        var last: Error = Failure.unreadable
+        for attempt in fields.count > shared.count ? [fields, shared] : [fields] {
+            var request = authorized(endpoint.base, endpoint)
+            request.httpMethod = "POST"
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            var body = Data()
+            for (name, value) in attempt {
+                body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".data(using: .utf8)!)
+            }
+            body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"part.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n".data(using: .utf8)!)
+            body.append(audio)
+            body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+            request.httpBody = body
+            do {
+                let got = try await send(request)
+                guard let t = try? JSONDecoder().decode(Transcription.self, from: got) else { throw Failure.unreadable }
+                return t
+            } catch let Failure.refused(why) {
+                last = Failure.refused(why)
+            }
+        }
+        throw last
     }
 
     /// Text without times, as one phrase: spread over the speech in the
@@ -526,13 +690,16 @@ enum Cloud {
               let message = (object["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any],
               let text = message["content"] as? String else { throw Failure.unreadable }
         let language = (message["annotations"] as? [[String: Any]])?.lazy.compactMap { $0["language"] as? String }.first
-        return Transcription(text: text, language: language, segments: nil, words: nil)
+        return Transcription(text: text, language: language, segments: nil, words: nil, languageCode: nil)
     }
 
     /// Speakers from the words when the segments don't carry them
     /// (ElevenLabs), else the segments, else the whole text as one phrase.
     private static func phrases(_ t: Transcription, duration: Double) -> [Phrase] {
-        if let words = t.words, words.contains(where: { $0.speaker != nil }),
+        // ElevenLabs lists the gap after each word as a word of its own,
+        // and any laugh it tagged as one: only the said parts are kept.
+        let said = t.words?.filter { $0.type == nil || $0.type == "word" }
+        if let words = said, words.contains(where: { $0.speaker != nil }),
            !(t.segments ?? []).contains(where: { $0.speaker != nil }) {
             var out: [Phrase] = []
             var run: [Mixer.Token] = []

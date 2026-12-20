@@ -608,6 +608,10 @@ struct TranscriptView: View {
         let failed = detail.segments.filter { $0.status == "failed" }.count
         let tidying = detail.status == "ready" ? detail.tidying : nil
         let working = detail.status == "processing" || tidying != nil
+        // A key or address that doesn't work: nothing is running, and no
+        // amount of waiting changes it. Said as something to fix, not as
+        // work in hand.
+        let needsKey = detail.status == "processing" && Pipeline.shared.waitingNeedsKey
         let note: String? = if let tidying {
             "Formatting · \(tidying.done) of \(tidying.total)"
         } else { switch detail.status {
@@ -632,10 +636,10 @@ struct TranscriptView: View {
         } }
         if let note {
             HStack(spacing: 8) {
-                if working { ProcessingRing(size: 12) }
+                if working, !needsKey { ProcessingRing(size: 12) }
                 Text(note)
                     .font(.metaSmall)
-                    .foregroundStyle(Color.jText3)
+                    .foregroundStyle(needsKey ? Color.jLive : Color.jText3)
                     .contentTransition(.numericText())
                 if detail.status == "processing", Pipeline.shared.modelsStuck, Pipeline.shared.waiting != nil {
                     Button("Try again") { Pipeline.shared.retryModels() }
