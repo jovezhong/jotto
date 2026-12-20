@@ -174,4 +174,6 @@ The jotto name, wordmark and icons aren't covered by the licence. If you publish
 
 jotto's speech model is [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) by the Qwen team at Alibaba Cloud, in the [Core ML export](https://huggingface.co/aufklarer/Qwen3-ASR-CoreML) by aufklarer. The code that runs it is adapted from [speech-swift](https://github.com/soniqo/speech-swift). All three are under the Apache License 2.0.
 
+Simplified Chinese is by [wuyb518](https://github.com/wuyb518). Recording without transcription, and ElevenLabs as a service, are by [jovezhong](https://github.com/jovezhong).
+
 Built by neethan.
