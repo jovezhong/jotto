@@ -288,6 +288,7 @@ enum Cloud {
 
     @MainActor static var key: String? {
 
+
         // Read so views that show where audio goes redraw when one is
         // saved: the Keychain itself can't be observed.
         _ = config.keyRevision
@@ -309,13 +310,15 @@ enum Cloud {
     }
 
     enum Failure: LocalizedError {
-        case noKey, badAddress, rejected, unreachable(String), refused(String), unreadable
+        case noKey, badAddress, rejected(String?), unreachable(String), refused(String), unreadable
         var errorDescription: String? {
             switch self {
             case .noKey: "No API key yet. Add one in Settings → Processing."
             case .badAddress: "The service address doesn't look right. Check it in Settings → Processing."
-            // Short: the Days row gives it one line.
-            case .rejected: "API key didn't work · Settings → Processing"
+            // In the service's own words when it gave any ("Invalid API
+            // key"), and short either way: the Days row gives it one line.
+            case let .rejected(why):
+                (why?.isEmpty == false ? why! : "API key didn't work") + " · Settings → Processing"
             case let .unreachable(why): "Couldn't reach the transcription service. \(why)"
             case let .refused(why): why
             case .unreadable: "The service's answer couldn't be read."
@@ -376,13 +379,22 @@ enum Cloud {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200..<300: return data
-        case 401, 403: throw Failure.rejected
+        case 401, 403: throw Failure.rejected(said(data))
         case 408, 429, 500...599: throw Failure.unreachable("It answered \(status); jotto will try again.")
         default:
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-                .flatMap { ($0["error"] as? [String: Any])?["message"] as? String ?? $0["error"] as? String }
-            throw Failure.refused(message ?? "The service answered \(status).")
+            throw Failure.refused(said(data) ?? "The service answered \(status).")
         }
+    }
+
+    /// What the service said went wrong, for services that say: the
+    /// OpenAI shape puts it in "error", ElevenLabs in "detail".
+    private static func said(_ data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let error = object["error"] as? [String: Any], let why = error["message"] as? String { return why }
+        if let error = object["error"] as? String { return error }
+        if let detail = object["detail"] as? [String: Any], let why = detail["message"] as? String { return why }
+        if let detail = object["detail"] as? String { return detail }
+        return nil
     }
 
     private static func authorized(_ url: URL, _ endpoint: Endpoint) -> URLRequest {
@@ -407,8 +419,10 @@ enum Cloud {
     static func check(key: String, service: Service, base: String) async -> Check {
         let address = switch service {
         case .openRouter: "https://openrouter.ai/api/v1/key"
-        // Its list of voices answers only to a key that works.
-        case .elevenLabs: "https://api.elevenlabs.io/v1/voices"
+        // Its account, which answers nothing without a key. Its list of
+        // voices won't do: that answers 200 with no key at all, so a key
+        // that never reached it would still look like one that works.
+        case .elevenLabs: "https://api.elevenlabs.io/v1/user"
         case .bailian: bailianBase + "/models"
         case .siliconFlow: siliconFlowBase + "/models"
         // OpenRouter's list of models is open to anyone: its key check instead.
