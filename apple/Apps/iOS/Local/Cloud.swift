@@ -282,6 +282,10 @@ enum Cloud {
         config.usesOwnKey && !config.isRecordOnly && key != nil && !addressBlocked
     }
 
+    /// On, and the service writes as well as hears. ElevenLabs only
+    /// hears, so its titles and tidying stay on this iPhone.
+    @MainActor static var canWrite: Bool { isOn && !onlyHears(service) }
+
     @MainActor static var key: String? { Keychain.read(account: service.rawValue) }
 
     @MainActor static var baseURL: URL? { baseURL(for: service) }

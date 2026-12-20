@@ -361,7 +361,7 @@ final class Pipeline {
 
     /// Text Apple's model is still to format, for iOS's turn on power.
     private var hasFormatting: Bool {
-        !Cloud.isOn && Editor.isAvailable && store.recordings.values.contains { willTidy($0) }
+        !Cloud.canWrite && Editor.isAvailable && store.recordings.values.contains { willTidy($0) }
     }
 
     func scheduleCatchUp() {
@@ -505,7 +505,7 @@ final class Pipeline {
     /// batch of paragraphs a request didn't stretch it: in the test, one
     /// batch of six and it was spent.
     private var canFormatUnseen: Bool {
-        Cloud.isOn || (Editor.isAvailable && PlaceTracker.shared.isOnPower)
+        Cloud.canWrite || (Editor.isAvailable && PlaceTracker.shared.isOnPower)
     }
 
     /// Whether this recording's notice waits now: out of sight, kept
@@ -807,7 +807,7 @@ final class Pipeline {
     /// Whether the on-device model will tidy this recording's text.
     private func willTidy(_ r: LocalRecording) -> Bool {
         !r.isRecordOnly && r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
-            && (Editor.isAvailable || Cloud.isOn)
+            && (Editor.isAvailable || Cloud.canWrite)
     }
 
     /// Paragraphs tidied so far, for the transcript's status line.
@@ -842,9 +842,9 @@ final class Pipeline {
         // In front, not while the model asked for a pause; out of sight,
         // the one try for the notice goes regardless.
         let modelReady = modelNotBefore.map { $0 <= .now } ?? true
-        if Describer.isAvailable || Cloud.isOn {
+        if Describer.isAvailable || Cloud.canWrite {
             // The on-device model is rate-limited in the background; a service isn't.
-            let inFront = UIApplication.shared.applicationState != .background || Cloud.isOn
+            let inFront = UIApplication.shared.applicationState != .background || Cloud.canWrite
             for r in all where r.polishedAt != nil && r.describedAt == nil && !r.titleByUser
                 && !r.isRecordOnly && !describeFailed.contains(r.id) && (inFront ? modelReady : r.notifiedAt == nil) {
                 return .describe(id: r.id)
@@ -856,7 +856,7 @@ final class Pipeline {
         // the model allows there in seven answers, and the title at the
         // stop was refused.
         guard modelReady else { return nil }
-        if UIApplication.shared.applicationState != .background || Cloud.isOn {
+        if UIApplication.shared.applicationState != .background || Cloud.canWrite {
             for r in all.reversed() where willTidy(r) && !tidyFailed.contains(r.id) {
                 return .tidy(id: r.id)
             }
@@ -1014,7 +1014,7 @@ final class Pipeline {
             // can follow in jotto; the notice can't wait): the notice goes now.
             let short = UIApplication.shared.applicationState == .background && !keptRunning
                 && UIApplication.shared.backgroundTimeRemaining < 20
-            if !(Describer.isAvailable || Cloud.isOn) || r.titleByUser || short {
+            if !(Describer.isAvailable || Cloud.canWrite) || r.titleByUser || short {
                 notifyUnlessFormatting(id)
             }
 
@@ -1044,7 +1044,7 @@ final class Pipeline {
             changed()
             defer { describingNow = nil }
             do {
-                let d = Cloud.isOn ? try await Cloud.describe(paragraphs) : try await Describer.describe(paragraphs).plain
+                let d = Cloud.canWrite ? try await Cloud.describe(paragraphs) : try await Describer.describe(paragraphs).plain
                 store.update(id, startedAt: r.startedAt) {
                     if !$0.titleByUser { $0.title = d.title }
                     $0.titleSuggestions = d.suggestions
@@ -1063,7 +1063,7 @@ final class Pipeline {
                 // time-of-day name, which can be renamed. Either way the
                 // notice goes now, without a title (or, while formatting
                 // holds it, when that's done, by when a retry may have one).
-                let verdict = Cloud.isOn ? ((error as? Cloud.Failure)?.isPassing == true ? true : nil) : Describer.isPassing(error)
+                let verdict = Cloud.canWrite ? ((error as? Cloud.Failure)?.isPassing == true ? true : nil) : Describer.isPassing(error)
                 let passing = verdict == true
                 let tries = (r.describeTries ?? 0) + (passing ? 0 : 1)
                 let giveUp = verdict == false || (!passing && tries >= 3)
@@ -1118,7 +1118,7 @@ final class Pipeline {
         var pending = blocks.map(\.text).filter { store.recordings[id]?.tidy?[$0] == nil }
         while !pending.isEmpty {
             guard let now = store.recordings[id], now.tidiedAt == nil, now.polishedAt != nil,
-                  UIApplication.shared.applicationState != .background || Cloud.isOn || noticeWaits(now)
+                  UIApplication.shared.applicationState != .background || Cloud.canWrite || noticeWaits(now)
                     || (catchingUp && canFormatUnseen)
             else { return }
             guard let outcome = await tidyParagraph(id, pending.removeFirst()) else { return }

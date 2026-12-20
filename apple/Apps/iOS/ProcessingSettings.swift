@@ -359,7 +359,7 @@ struct ProcessingView: View {
                 .card()
             }
             if Cloud.onlyHears(Cloud.service) {
-                Text("This service only hears: recordings get their words, and who said what, but no title or tidying. Those come from On this iPhone.")
+                Text("This service only hears: recordings get their words, and who said what, but no title or tidying. Those stay on this iPhone.")
                     .font(.scaled(13, .regular, relativeTo: .footnote))
                     .foregroundStyle(Color.jText3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -440,7 +440,7 @@ struct ProcessingView: View {
     private var serviceDetail: String {
         switch Cloud.service {
         case .openRouter: "One key for transcription and polish. Recommended."
-        case .elevenLabs: "Its speech-to-text endpoint, which only hears: recordings get their words and speakers, but no title or tidying. The key and the address both come from ElevenLabs."
+        case .elevenLabs: "Its speech-to-text endpoint, which only hears. Titles and tidying stay on this iPhone. The key comes from ElevenLabs."
         case .bailian: "Alibaba Cloud's model service (Bailian). One key for transcription and polish. Recommended."
         case .siliconFlow: "A model service in China mainland. One key for transcription and polish."
         case .compatible where region.isChinaMainland:
