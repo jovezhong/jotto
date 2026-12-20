@@ -4,9 +4,11 @@ options:
   deploymentTarget:
     iOS: "26.0"
     watchOS: "26.0"
+  developmentLanguage: en
   createIntermediateGroups: true
 settings:
   base:
+    SWIFT_EMIT_LOC_STRINGS: YES
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: AV25N53237  # Hallidai Inc.
@@ -22,7 +24,7 @@ targets:
     scheme:
       testTargets: [JottoTests]
     # The watch's segment writer records on the phone too.
-    sources: [Apps/iOS, Apps/PhoneShared, Apps/Watch/SegmentWriter.swift, Apps/Privacy]
+    sources: [Apps/iOS, Apps/PhoneShared, Apps/Watch/SegmentWriter.swift, Apps/Privacy, Apps/Localization]
     dependencies:
       - target: JottoWatch
       - target: JottoLiveActivity
@@ -104,7 +106,7 @@ targets:
   JottoLiveActivity:
     type: app-extension
     platform: iOS
-    sources: [Apps/LiveActivity, Apps/PhoneShared, Apps/Privacy]
+    sources: [Apps/LiveActivity, Apps/PhoneShared, Apps/Privacy, Apps/Localization]
     info:
       path: Apps/LiveActivity/Info.plist
       properties:
@@ -123,7 +125,7 @@ targets:
     type: application
     platform: watchOS
     scheme: {}
-    sources: [Apps/Watch, Apps/Shared, Apps/Privacy]
+    sources: [Apps/Watch, Apps/Shared, Apps/Privacy, Apps/Localization]
     dependencies:
       - target: JottoWatchWidgets
     entitlements:
@@ -148,7 +150,7 @@ targets:
   JottoWatchWidgets:
     type: app-extension
     platform: watchOS
-    sources: [Apps/WatchWidgets, Apps/Shared, Apps/Privacy]
+    sources: [Apps/WatchWidgets, Apps/Shared, Apps/Privacy, Apps/Localization]
     entitlements:
       path: Apps/WatchWidgets/JottoWatchWidgets.entitlements
       properties:

@@ -62,10 +62,10 @@ struct ProcessingView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "Processing",
+                PageHeader(title: String(localized: "Processing"),
                            detail: config.isRecordOnly
-                               ? "Recordings keep their audio, without a transcript."
-                               : "How your recordings turn into text.") { dismiss() }
+                               ? String(localized: "Recordings keep their audio, without a transcript.")
+                               : String(localized: "How your recordings turn into text.")) { dismiss() }
 
                 job(.transcribe).padding(.top, 24)
                 job(.write).padding(.top, 20)
@@ -221,10 +221,10 @@ struct ProcessingView: View {
     /// Who does the job now, in its row.
     private func sourceValue(_ slot: Slot) -> String {
         switch source(slot) {
-        case .off: return "Off"
+        case .off: return String(localized: "Off")
         case .service: return Cloud.service(for: slot).name
         case .phone:
-            guard slot == .transcribe else { return Editor.isAvailable ? "Apple" : "Not on this iPhone" }
+            guard slot == .transcribe else { return Editor.isAvailable ? "Apple" : String(localized: "Not on this iPhone") }
             switch pack.state {
             case .downloading, .preparing: return SpeechPack.name
             default: return config.usesQwen ? SpeechPack.name : "Apple"
@@ -240,11 +240,11 @@ struct ProcessingView: View {
     @ViewBuilder
     private var speechChoices: some View {
         let source = source(.transcribe)
-        ChoiceLine(name: "Apple", detail: "On this iPhone · built in",
+        ChoiceLine(name: "Apple", detail: String(localized: "On this iPhone · built in"),
                    selected: source == .phone && !config.usesQwen, first: true, underIcon: true) { pickPhone(.apple) }
         ChoiceLine(name: SpeechPack.name,
-                   detail: pack.isReady ? "On this iPhone · many languages, even mixed"
-                       : "On this iPhone · many languages · \(SpeechPack.sizeLabel)",
+                   detail: pack.isReady ? String(localized: "On this iPhone · many languages, even mixed")
+                       : String(localized: "On this iPhone · many languages · \(SpeechPack.sizeLabel)"),
                    selected: source == .phone && config.usesQwen, underIcon: true) { pickPhone(.qwen) } trailing: {
             switch pack.state {
             case .absent, .failed:
@@ -253,13 +253,13 @@ struct ProcessingView: View {
                     .foregroundStyle(Color.jText3)
                     .accessibilityHidden(true)
             case .downloading:
-                circle(label: "Stop downloading", action: pack.cancel) {
+                circle(label: String(localized: "Stop downloading"), action: pack.cancel) {
                     Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
                 }
             case .preparing:
                 ProgressView().controlSize(.small)
             case .ready:
-                circle(label: "Remove \(SpeechPack.name)", action: { confirmingRemove = true }) {
+                circle(label: String(localized: "Remove \(SpeechPack.name)"), action: { confirmingRemove = true }) {
                     GlyphView(glyph: .trash, color: .jText2).frame(width: 15, height: 15)
                 }
             }
@@ -269,7 +269,7 @@ struct ProcessingView: View {
                        selected: source == .service && Cloud.service(for: .transcribe) == service,
                        underIcon: true) { pick(service, for: .transcribe) }
         }
-        ChoiceLine(name: "Off", detail: "Record only · keeps the audio, no transcript",
+        ChoiceLine(name: String(localized: "speech.off", defaultValue: "Off"), detail: String(localized: "Record only · keeps the audio, no transcript"),
                    selected: source == .off, underIcon: true) {
             setSource(.off, for: .transcribe)
             foldSoon(.source(.transcribe))
@@ -282,7 +282,7 @@ struct ProcessingView: View {
     private var writeChoices: some View {
         let source = source(.write)
         ChoiceLine(name: "Apple",
-                   detail: Editor.isAvailable ? "On this iPhone · built in" : "Not on this iPhone · it needs Apple Intelligence",
+                   detail: Editor.isAvailable ? String(localized: "On this iPhone · built in") : String(localized: "Not on this iPhone · it needs Apple Intelligence"),
                    selected: source == .phone, first: true, underIcon: true) {
             setSource(.phone, for: .write)
             foldSoon(.source(.write))
@@ -297,14 +297,14 @@ struct ProcessingView: View {
     /// Under each service's name, in a job's open list.
     static func detail(_ service: Cloud.Service, for slot: Slot) -> String {
         switch (service, slot) {
-        case (.openRouter, .transcribe): "Your own key · one key for both jobs"
-        case (.openRouter, .write): "Your own key · many models to choose from"
-        case (.elevenLabs, _): "Your own key · tells speakers apart"
-        case (.bailian, _): "Your own key · Alibaba Cloud"
-        case (.siliconFlow, .transcribe): "Your own key · one key for both jobs"
-        case (.siliconFlow, .write): "Your own key · many models to choose from"
-        case (.compatible, _) where StoreRegion.shared.isChinaMainland: "Your own key · another service in China mainland"
-        case (.compatible, _): "Your own key · any service built like OpenAI's"
+        case (.openRouter, .transcribe): String(localized: "Your own key · one key for both jobs")
+        case (.openRouter, .write): String(localized: "Your own key · many models to choose from")
+        case (.elevenLabs, _): String(localized: "Your own key · tells speakers apart")
+        case (.bailian, _): String(localized: "Your own key · Alibaba Cloud")
+        case (.siliconFlow, .transcribe): String(localized: "Your own key · one key for both jobs")
+        case (.siliconFlow, .write): String(localized: "Your own key · many models to choose from")
+        case (.compatible, _) where StoreRegion.shared.isChinaMainland: String(localized: "Your own key · another service in China mainland")
+        case (.compatible, _): String(localized: "Your own key · any service built like OpenAI's")
         }
     }
 
@@ -403,28 +403,28 @@ struct ProcessingView: View {
     private var packLine: String? {
         switch pack.state {
         case .absent, .ready: return nil
-        case .preparing: return "Getting it ready…"
+        case .preparing: return String(localized: "Getting it ready…")
         case let .failed(why): return why
         case let .downloading(fraction):
             if pack.stalled {
                 return pack.fromApple
-                    ? "Waiting for the network. Keep jotto open."
-                    : "Can't reach the download server yet. It keeps trying; Apple's model works meanwhile."
+                    ? String(localized: "Waiting for the network. Keep jotto open.")
+                    : String(localized: "Can't reach the download server yet. It keeps trying; Apple's model works meanwhile.")
             }
             var parts = ["\(Int(fraction * 100))%"]
             if let left = pack.secondsLeft { parts.append(Self.timeLeft(left)) }
             if pack.fromApple {
-                parts.append(pack.startedOver ? "started over · keep jotto open" : "keep jotto open")
+                parts.append(pack.startedOver ? String(localized: "started over · keep jotto open") : String(localized: "keep jotto open"))
             }
             return parts.joined(separator: " · ")
         }
     }
 
     static func timeLeft(_ seconds: Double) -> String {
-        if seconds < 60 { return "under a minute left" }
+        if seconds < 60 { return String(localized: "under a minute left") }
         let minutes = Int((seconds / 60).rounded())
-        if minutes < 90 { return "about \(minutes) min left" }
-        return "about \(Int((seconds / 3600).rounded())) h left"
+        if minutes < 90 { return String(localized: "about \(minutes) min left") }
+        return String(localized: "about \(Int((seconds / 3600).rounded())) h left")
     }
 
     private var languagesRow: some View {
@@ -472,7 +472,7 @@ struct ProcessingView: View {
                         Cloud.matchModelToAddress(slot)
                         Task { await runCheck(slot) }
                     }
-                ClearButton(text: addressBinding(slot), label: "Clear address") { addressFocus = slot }
+                ClearButton(text: addressBinding(slot), label: String(localized: "Clear address")) { addressFocus = slot }
             }
         }
         .padding(.leading, Self.inset)
@@ -505,7 +505,7 @@ struct ProcessingView: View {
                     .autocorrectionDisabled()
                     .focused($keyFocus, equals: slot)
                     .onSubmit { keyFocus = nil }
-                ClearButton(text: draft(slot), visible: keyFocus == slot, label: "Clear key") { keyFocus = slot }
+                ClearButton(text: draft(slot), visible: keyFocus == slot, label: String(localized: "Clear key")) { keyFocus = slot }
             } else {
                 checkMark(checks[account(slot)] ?? .unknown)
                 // Saved: just enough of it to recognise. Tap to change it.
@@ -570,27 +570,27 @@ struct ProcessingView: View {
         let service = Cloud.service(for: slot)
         VStack(alignment: .leading, spacing: 6) {
             if idle {
-                note("Nothing to tidy without a transcript.")
+                note(String(localized: "Nothing to tidy without a transcript."))
             } else {
                 switch source(slot) {
                 case .off:
-                    note("Record only. To get a transcript of one recording later, open it and choose Transcribe.")
+                    note(String(localized: "Record only. To get a transcript of one recording later, open it and choose Transcribe."))
                 case .phone:
-                    note(slot == .transcribe ? "Free. The audio stays on this iPhone." : tidyNote)
+                    note(slot == .transcribe ? String(localized: "Free. The audio stays on this iPhone.") : tidyNote)
                 case .service:
                     if Cloud.addressBlocked(slot) {
-                        note("This service doesn't operate in China mainland. Here, jotto works with services that do, like Bailian, SiliconFlow or DeepSeek.", warns: true)
+                        note(String(localized: "This service doesn't operate in China mainland. Here, jotto works with services that do, like Bailian, SiliconFlow or DeepSeek."), warns: true)
                     } else if checks[account(slot)] == .lacksPermission, slot == .transcribe {
-                        note("This key isn't allowed to transcribe. At \(service.name), turn on Speech to Text for the key, or make a new one with it on.", warns: true)
+                        note(String(localized: "This key isn't allowed to transcribe. At \(service.name), turn on Speech to Text for the key, or make a new one with it on."), warns: true)
                     } else if service == .compatible, keyMissing(slot) {
                         note(region.isChinaMainland
-                             ? "Another service in China mainland that takes the same requests, like DeepSeek. The address and the key both come from that service."
-                             : "For services built to the same standard as OpenAI's, like Groq, Together or OpenAI itself. The address and the key both come from that service.")
+                             ? String(localized: "Another service in China mainland that takes the same requests, like DeepSeek. The address and the key both come from that service.")
+                             : String(localized: "For services built to the same standard as OpenAI's, like Groq, Together or OpenAI itself. The address and the key both come from that service."))
                     }
                     if open == .model(slot) || next == .model(slot) {
                         note(service == .openRouter
-                             ? "Any other model goes in as OpenRouter names it, like provider/model. Return to use it."
-                             : "Any other model goes in as your service names it. Return to use it.")
+                             ? String(localized: "Any other model goes in as OpenRouter names it, like provider/model. Return to use it.")
+                             : String(localized: "Any other model goes in as your service names it. Return to use it."))
                             .transition(.opacity)
                     }
                     // Said either way: where this goes with the key, before and after it works.
@@ -617,17 +617,17 @@ struct ProcessingView: View {
     /// Where a job's work goes with a service picked.
     private func goes(_ slot: Slot) -> String {
         switch (slot, keyMissing(slot)) {
-        case (.transcribe, true): "Until a key works, recordings are transcribed on this iPhone."
-        case (.write, true): "Until a key works, tidying and titles stay on this iPhone."
-        case (.transcribe, false): "Audio goes from this iPhone straight to \(Cloud.sendsTo(.transcribe)). You pay them, not jotto."
-        case (.write, false): "The transcript goes from this iPhone straight to \(Cloud.sendsTo(.write)). You pay them, not jotto."
+        case (.transcribe, true): String(localized: "Until a key works, recordings are transcribed on this iPhone.")
+        case (.write, true): String(localized: "Until a key works, tidying and titles stay on this iPhone.")
+        case (.transcribe, false): String(localized: "Audio goes from this iPhone straight to \(Cloud.sendsTo(.transcribe)). You pay them, not jotto.")
+        case (.write, false): String(localized: "The transcript goes from this iPhone straight to \(Cloud.sendsTo(.write)). You pay them, not jotto.")
         }
     }
 
     private var tidyNote: String {
         Editor.isAvailable
-            ? "Tidying takes out fillers and gives each recording a title."
-            : "Without Apple Intelligence, recordings keep the words as said, without a title. A service can do both."
+            ? String(localized: "Tidying takes out fillers and gives each recording a title.")
+            : String(localized: "Without Apple Intelligence, recordings keep the words as said, without a title. A service can do both.")
     }
 
     /// Where each service in use hands out keys: one line for each.
@@ -643,7 +643,11 @@ struct ProcessingView: View {
                     Link(destination: page) {
                         HStack(spacing: 6) {
                             // Each service by name: "Get an OpenRouter key", "Get a Bailian key".
-                            Text("Get \(service.article) \(service.name) key, and what it costs")
+                            if service.article == "an" {
+                                Text("Get an \(service.name) key, and what it costs")
+                            } else {
+                                Text("Get a \(service.name) key, and what it costs")
+                            }
                             Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
                         }
                         .font(.scaled(15, .medium, relativeTo: .subheadline))
@@ -703,8 +707,8 @@ struct ProcessingView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(ModelPick.title(slot)) model")
-            .accessibilityHint(isOpen ? "Hides the models" : "Shows the models to choose from")
+            .accessibilityLabel(Text("\(ModelPick.title(slot)) model"))
+            .accessibilityHint(isOpen ? String(localized: "Hides the models") : String(localized: "Shows the models to choose from"))
 
             // Always there, folded to nothing when closed: it opens and
             // closes as a fold (cut off at its bottom edge) rather than
@@ -851,7 +855,7 @@ extension Cloud {
     @MainActor static func sendsTo(_ slot: ModelSlot) -> String {
         let service = service(for: slot)
         if service != .compatible { return service.name }
-        return URL(string: address(for: slot).trimmingCharacters(in: .whitespaces))?.host() ?? "the service at that address"
+        return URL(string: address(for: slot).trimmingCharacters(in: .whitespaces))?.host() ?? String(localized: "the service at that address")
     }
 }
 
@@ -893,7 +897,7 @@ struct ExpandRow<Choices: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(open ? "Hides the choices" : "Shows the choices")
+            .accessibilityHint(open ? String(localized: "Hides the choices") : String(localized: "Shows the choices"))
 
             VStack(spacing: 0) { choices }
                 .padding(.bottom, 2)
@@ -972,11 +976,11 @@ private struct OwnKeyExtras: View {
                 .font(.scaled(13, .medium, relativeTo: .footnote))
                 .foregroundStyle(Color.jText2)
             if StoreRegion.shared.isChinaMainland {
-                item("character.bubble", "Mixed languages, heard better")
+                item("character.bubble", String(localized: "Mixed languages, heard better"))
             } else {
-                item("person.2", "Who said what")
+                item("person.2", String(localized: "Who said what"))
             }
-            item("square.stack.3d.up", "Larger models, run by the service")
+            item("square.stack.3d.up", String(localized: "Larger models, run by the service"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -1016,7 +1020,7 @@ private struct ProgressBar: View {
 @MainActor
 enum ModelPick {
     static func title(_ slot: Cloud.ModelSlot) -> String {
-        slot == .transcribe ? "Speech to text" : "Tidying and titles"
+        slot == .transcribe ? String(localized: "Speech to text") : String(localized: "Tidying and titles")
     }
 
     /// For the service in use: OpenRouter's names, or the service at the
@@ -1061,7 +1065,10 @@ private struct ModelChoices: View {
                             HStack(spacing: 0) {
                                 Text(choice.name).foregroundStyle(Color.jText)
                                 // Which service it's on, at an address.
-                                if let by = choice.by { Text(" · \(by)").foregroundStyle(Color.jText3) }
+                                if let by = choice.by {
+                                    let provider = by == "Alibaba Cloud" ? String(localized: "Alibaba Cloud") : by
+                                    Text(" · \(provider)").foregroundStyle(Color.jText3)
+                                }
                             }
                             .font(.scaled(16, .regular, relativeTo: .body))
                             Text(choice.id)
@@ -1082,7 +1089,7 @@ private struct ModelChoices: View {
             line
             HStack(spacing: 12) {
                 check(!typed.isEmpty && typed == value && !ModelPick.isListed(value, for: slot))
-                TextField(Cloud.service(for: slot) == .openRouter ? "Another, like provider/model" : "Another model",
+                TextField(Cloud.service(for: slot) == .openRouter ? String(localized: "Another, like provider/model") : String(localized: "Another model"),
                           text: $typed)
                     .font(.system(size: 15, design: .monospaced))
                     .textInputAutocapitalization(.never)
@@ -1090,7 +1097,7 @@ private struct ModelChoices: View {
                     .submitLabel(.done)
                     .focused(focus, equals: slot)
                     .onSubmit(submit)
-                ClearButton(text: $typed, label: "Clear model") { focus.wrappedValue = slot }
+                ClearButton(text: $typed, label: String(localized: "Clear model")) { focus.wrappedValue = slot }
             }
             .padding(.leading, 16)
             .padding(.trailing, 10)
@@ -1184,9 +1191,9 @@ struct LanguageView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "Languages", detail: "The languages people speak in your recordings. With more than one, jotto listens to the start of each recording and picks.") { dismiss() }
+                PageHeader(title: String(localized: "Languages"), detail: String(localized: "The languages people speak in your recordings. With more than one, jotto listens to the start of each recording and picks.")) { dismiss() }
 
-                label("Listening for · \(config.languages.count) of \(AppConfig.maxLanguages)")
+                label(String(localized: "Listening for · \(config.languages.count) of \(AppConfig.maxLanguages)"))
                     .padding(.top, 28)
                 SettingsGroup {
                     ForEach(config.languages, id: \.self) { id in
@@ -1205,7 +1212,7 @@ struct LanguageView: View {
                         Button {
                             useQwen()
                         } label: {
-                            Text(SpeechPack.shared.isReady ? "Use it" : "Get it · \(SpeechPack.sizeLabel)")
+                            Text(SpeechPack.shared.isReady ? String(localized: "Use it") : String(localized: "Get it · \(SpeechPack.sizeLabel)"))
                                 .font(.scaled(14, .semibold, relativeTo: .subheadline))
                                 .foregroundStyle(Color.jText)
                                 .padding(.horizontal, 13)
@@ -1226,7 +1233,7 @@ struct LanguageView: View {
                         .transition(.opacity)
                 }
 
-                label("All languages").padding(.top, 28)
+                label(String(localized: "All languages")).padding(.top, 28)
                 SettingsGroup {
                     ForEach(all.filter { !config.languages.contains($0.identifier) }, id: \.identifier) { locale in
                         row(locale.identifier, picked: false)
@@ -1304,9 +1311,9 @@ struct LanguageView: View {
             .font(.metaSmall)
             .foregroundStyle(Color.jText3)
         } else {
-            let state: String? = models.isInstalled(id) ? "Downloaded"
-                : models.failed.contains(id) ? "Couldn't download. Tap to try again"
-                : picked ? "Downloads with jotto open" : nil
+            let state: String? = models.isInstalled(id) ? String(localized: "Downloaded")
+                : models.failed.contains(id) ? String(localized: "Couldn't download. Tap to try again")
+                : picked ? String(localized: "Downloads with jotto open") : nil
             let text = [other, state].compactMap { $0 }.joined(separator: " · ")
             if !text.isEmpty {
                 Text(text).font(.metaSmall).foregroundStyle(Color.jText3)
@@ -1356,7 +1363,7 @@ struct LanguageView: View {
 
     /// Just the language, in its own words: "中文", "English".
     static func shortName(_ id: String) -> String {
-        if id == LocalRecording.mixed { return "Mixed languages" }
+        if id == LocalRecording.mixed { return String(localized: "Mixed languages") }
         let locale = Locale(identifier: id)
         return locale.language.languageCode.flatMap { locale.localizedString(forLanguageCode: $0.identifier) } ?? name(id)
     }

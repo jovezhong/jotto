@@ -92,8 +92,8 @@ final class CalendarTitles {
     var isOn: Bool { wants && isAllowed }
 
     var label: String {
-        if isDenied, wants { return "Not allowed" }
-        return isOn ? "On" : "Off"
+        if isDenied, wants { return String(localized: "Not allowed") }
+        return isOn ? String(localized: "On") : String(localized: "Off")
     }
 
     func refresh() {

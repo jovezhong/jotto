@@ -14,7 +14,7 @@ struct CalendarPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "Calendar", detail: "Recordings take the name of the event they were made in.") { dismiss() }
+                PageHeader(title: String(localized: "Calendar"), detail: String(localized: "Recordings take the name of the event they were made in.")) { dismiss() }
 
                 VStack(spacing: 0) {
                     Toggle(isOn: Binding(
@@ -34,7 +34,7 @@ struct CalendarPage: View {
                     if calendar.isOn || (calendar.isDenied && calendar.wants) {
                         Rectangle().fill(Color.jHairline).frame(height: 1).padding(.leading, 16)
                         Link(destination: Self.settings) {
-                            CardRow("Allowed", value: calendar.isAllowed ? "Full access" : "No", accessory: .outside,
+                            CardRow(String(localized: "Allowed"), value: calendar.isAllowed ? String(localized: "Full access") : String(localized: "No"), accessory: .outside,
                                     warns: !calendar.isAllowed)
                         }
                         .buttonStyle(.plain)
@@ -49,14 +49,14 @@ struct CalendarPage: View {
                 .animation(.easeOut(duration: 0.2), value: calendar.isOn)
                 .animation(.easeOut(duration: 0.2), value: calendar.isDenied)
 
-                CardSectionTitle("What it does").padding(.top, 28)
+                CardSectionTitle(String(localized: "What it does")).padding(.top, 28)
                 VStack(alignment: .leading, spacing: 18) {
                     benefit(icon: "calendar",
-                            title: "Named for the event",
-                            text: "A recording made during \u{201C}Design review\u{201D} is called that from the moment it starts.")
+                            title: String(localized: "Named for the event"),
+                            text: String(localized: "A recording made during \u{201C}Design review\u{201D} is called that from the moment it starts."))
                     benefit(icon: "pencil",
-                            title: "Still yours to rename",
-                            text: "The title jotto writes from the words stays a suggestion under the name.")
+                            title: String(localized: "Still yours to rename"),
+                            text: String(localized: "The title jotto writes from the words stays a suggestion under the name."))
                 }
                 .padding(.horizontal, 4)
 
@@ -64,10 +64,10 @@ struct CalendarPage: View {
                     Text("Your calendar")
                         .font(.scaled(13, .medium, relativeTo: .footnote))
                         .foregroundStyle(Color.jText2)
-                    fact("clock", "Read only around the time of a recording")
-                    fact("textformat", "Only the event's name is kept")
-                    fact("iphone", "Read on this iPhone, and never changed")
-                    fact("calendar.badge.minus", "All-day events and ones you declined are skipped")
+                    fact("clock", String(localized: "Read only around the time of a recording"))
+                    fact("textformat", String(localized: "Only the event's name is kept"))
+                    fact("iphone", String(localized: "Read on this iPhone, and never changed"))
+                    fact("calendar.badge.minus", String(localized: "All-day events and ones you declined are skipped"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)

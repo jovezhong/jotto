@@ -22,9 +22,9 @@ enum Cloud {
             switch self {
             case .openRouter: "OpenRouter"
             case .elevenLabs: "ElevenLabs"
-            case .bailian: "Bailian"
-            case .siliconFlow: "SiliconFlow"
-            case .compatible: "Other service"
+            case .bailian: String(localized: "Bailian")
+            case .siliconFlow: String(localized: "SiliconFlow")
+            case .compatible: String(localized: "Other service")
             }
         }
         /// "an OpenRouter key", "an ElevenLabs key", "a Bailian key".
@@ -62,7 +62,7 @@ enum Cloud {
         case .transcribe: config.cloudService = service
         case .write: config.writeService = service
         }
-        // "Other service" picked for the first time for this job, with
+        // String(localized: "Other service") picked for the first time for this job, with
         // the other job already at an address: start from that one, key
         // and all, since it is most often the same service.
         if service == .compatible, key(for: slot) == nil {
@@ -75,7 +75,7 @@ enum Cloud {
         }
     }
 
-    /// The address typed for a job's "Other service".
+    /// The address typed for a job's String(localized: "Other service").
     @MainActor static func address(for slot: ModelSlot) -> String {
         slot == .transcribe ? config.cloudBaseURL : config.writeBaseURL
     }
@@ -88,7 +88,7 @@ enum Cloud {
     }
 
     /// Where a key is kept. One per service, so a service that does both
-    /// jobs takes one key for both; "Other service" has one per job,
+    /// jobs takes one key for both; String(localized: "Other service") has one per job,
     /// since each job can be at another address.
     static func account(_ service: Service, for slot: ModelSlot) -> String {
         service == .compatible && slot == .write ? "compatible.write" : service.rawValue
@@ -215,7 +215,7 @@ enum Cloud {
         .init(id: "deepseek-chat", name: "DeepSeek Chat", by: "DeepSeek"),
         .init(id: "qwen-plus", name: "Qwen Plus", by: "Alibaba Cloud"),
     ]
-    static let chinaProviders: Set<String> = ["DeepSeek", "Alibaba Cloud", "SiliconFlow"]
+    static let chinaProviders: Set<String> = ["DeepSeek", "Alibaba Cloud", String(localized: "SiliconFlow")]
 
     /// The known service an address belongs to, by its host.
     static func provider(of base: String) -> String? {
@@ -225,7 +225,7 @@ enum Cloud {
         if on("groq.com") { return "Groq" }
         if on("deepseek.com") { return "DeepSeek" }
         if on("aliyuncs.com") { return "Alibaba Cloud" }
-        if on("siliconflow.cn") { return "SiliconFlow" }
+        if on("siliconflow.cn") { return String(localized: "SiliconFlow") }
         if on("openrouter.ai") { return "OpenRouter" }
         if on("elevenlabs.io") { return "ElevenLabs" }
         return nil
@@ -317,7 +317,7 @@ enum Cloud {
     private static let wavOnly: Set<String> = ["microsoft/mai-transcribe-2", "meta/muse-voice-transcribe-1.0"]
 
     static func displayName(_ model: String, in list: [Suggestion]) -> String {
-        if model.isEmpty { return "Not set" }
+        if model.isEmpty { return String(localized: "Not set") }
         return list.first { $0.id == model }?.name ?? model.split(separator: "/").last.map(String.init) ?? model
     }
 
@@ -364,15 +364,15 @@ enum Cloud {
         case noKey, badAddress, rejected(String?), unreachable(String), refused(String), unreadable
         var errorDescription: String? {
             switch self {
-            case .noKey: "No API key yet. Add one in Settings → Processing."
-            case .badAddress: "The service address doesn't look right. Check it in Settings → Processing."
+            case .noKey: String(localized: "No API key yet. Add one in Settings → Processing.")
+            case .badAddress: String(localized: "The service address doesn't look right. Check it in Settings → Processing.")
             // In the service's own words when it gave any ("Invalid API
             // key"), and short either way: the Days row gives it one line.
             case let .rejected(why):
-                (why?.isEmpty == false ? why! : "API key didn't work") + " · Settings → Processing"
-            case let .unreachable(why): "Couldn't reach the transcription service. \(why)"
+                String(localized: "\(why?.isEmpty == false ? why! : String(localized: "API key didn't work")) · Settings → Processing")
+            case let .unreachable(why): String(localized: "Couldn't reach the transcription service. \(why)")
             case let .refused(why): why
-            case .unreadable: "The service's answer couldn't be read."
+            case .unreadable: String(localized: "The service's answer couldn't be read.")
             }
         }
 
@@ -443,13 +443,13 @@ enum Cloud {
         case "invalid_api_key", "needs_authorization", "unauthorized":
             return .rejected(nil)
         case "missing_permissions", "insufficient_permissions":
-            return .rejected("This key isn't allowed to do this. Turn it on for the key at the service")
+            return .rejected(String(localized: "This key isn't allowed to do this. Turn it on for the key at the service"))
         default: break
         }
         switch status {
         case 401, 403: return .rejected(said(body))
-        case 408, 429, 500...599: return .unreachable("It answered \(status); jotto will try again.")
-        default: return .refused(said(body) ?? "The service answered \(status).")
+        case 408, 429, 500...599: return .unreachable(String(localized: "It answered \(status); jotto will try again."))
+        default: return .refused(said(body) ?? String(localized: "The service answered \(status)."))
         }
     }
 
@@ -788,7 +788,7 @@ enum Cloud {
         let audio = try await Task.detached { try Self.wav16k(from: url) }.value
         let encoded = audio.base64EncodedString()
         // Bailian takes up to 10 MB: about four minutes; parts are about one.
-        guard encoded.utf8.count < 10_000_000 else { throw Failure.refused("This part is too long for Qwen3-ASR Flash.") }
+        guard encoded.utf8.count < 10_000_000 else { throw Failure.refused(String(localized: "This part is too long for Qwen3-ASR Flash.")) }
         let body: [String: Any] = [
             "model": model,
             "messages": [["role": "user", "content": [

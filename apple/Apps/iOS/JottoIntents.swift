@@ -35,12 +35,12 @@ struct TemplateEntity: AppEntity {
 struct TemplateQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [UUID]) async throws -> [TemplateEntity] {
-        SendTemplates.shared.all.filter { identifiers.contains($0.id) }.map { TemplateEntity(id: $0.id, name: $0.name) }
+        SendTemplates.shared.all.filter { identifiers.contains($0.id) }.map { TemplateEntity(id: $0.id, name: $0.displayName) }
     }
 
     @MainActor
     func suggestedEntities() async throws -> [TemplateEntity] {
-        SendTemplates.shared.all.map { TemplateEntity(id: $0.id, name: $0.name) }
+        SendTemplates.shared.all.map { TemplateEntity(id: $0.id, name: $0.displayName) }
     }
 }
 
@@ -183,7 +183,7 @@ extension TranscriptEntity: Transferable {
         FileRepresentation(exportedContentType: .plainText) { transcript in
             let folder = URL.temporaryDirectory.appending(path: "Transcripts/\(UUID().uuidString)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appending(path: transcript.fileName.isEmpty ? "Transcript.txt" : transcript.fileName)
+            let url = folder.appending(path: transcript.fileName.isEmpty ? String(localized: "Transcript.txt") : transcript.fileName)
             try Data(transcript.text.utf8).write(to: url)
             return SentTransferredFile(url)
         }
@@ -240,13 +240,13 @@ enum IntentFailure: LocalizedError {
     case nothingYet, nothingThatDay, notRecording, notReady, gone, noAudio, audioComing
     var errorDescription: String? {
         switch self {
-        case .nothingYet: "There are no finished recordings yet."
-        case .nothingThatDay: "Nothing was recorded that day."
-        case .notRecording: "Nothing is recording."
-        case .notReady: "That recording is still being transcribed. Its transcript is usually ready about a minute after it ends."
-        case .gone: "That recording isn't in jotto any more."
-        case .noAudio: "jotto doesn't have that recording's audio any more. How long audio is kept is in Settings → Keep audio."
-        case .audioComing: "That recording's audio is still coming in. Try again in a minute."
+        case .nothingYet: String(localized: "There are no finished recordings yet.")
+        case .nothingThatDay: String(localized: "Nothing was recorded that day.")
+        case .notRecording: String(localized: "Nothing is recording.")
+        case .notReady: String(localized: "That recording is still being transcribed. Its transcript is usually ready about a minute after it ends.")
+        case .gone: String(localized: "That recording isn't in jotto any more.")
+        case .noAudio: String(localized: "jotto doesn't have that recording's audio any more. How long audio is kept is in Settings → Keep audio.")
+        case .audioComing: String(localized: "That recording's audio is still coming in. Try again in a minute.")
         }
     }
 }
@@ -325,7 +325,7 @@ struct GetAudioIntent: AppIntent {
     static let description = IntentDescription(
         "A recording's audio as one .m4a file, to save, send or hand to another app. Use it with Find Recordings, or with the recording Stop Recording gives. It works for recordings kept as audio only, and for any other whose audio jotto still has (Settings → Keep audio).",
         categoryName: "Recording",
-        searchKeywords: ["audio", "file", "m4a", "export", "sound", "voice memo"]
+        searchKeywords: ["audio", "file", "export", "sound"]
     )
 
     @Parameter(title: "Recording")
