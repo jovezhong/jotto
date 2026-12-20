@@ -213,9 +213,11 @@ struct FlowCard: View {
     }
 
     /// Nil when nothing on this iPhone can: no Apple Intelligence here.
+    /// A service that only hears leaves titles and tidying to Apple's model,
+    /// as On this iPhone would.
     private var tidies: String? {
         if config.isRecordOnly { return nil }
-        if Cloud.isOn { return Cloud.sendsTo }
+        if Cloud.canWrite { return Cloud.sendsTo }
         return Editor.isAvailable ? "Apple" : nil
     }
 }

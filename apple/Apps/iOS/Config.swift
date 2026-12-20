@@ -54,6 +54,12 @@ final class AppConfig {
     /// Record only: no transcription, no title from text, just the audio.
     var isRecordOnly: Bool { speechModel == .recordOnly }
 
+    /// Bumped when a service's key is saved or removed. The Keychain
+    /// can't be observed, and what Settings says about processing
+    /// depends on whether there is a key, so reading this is how a
+    /// view that shows it redraws once one is saved.
+    var keyRevision = 0
+
     /// "Your own API key" chosen in Processing (the key is in the Keychain).
     var usesOwnKey: Bool {
         didSet { UserDefaults.standard.set(usesOwnKey, forKey: "usesOwnKey") }

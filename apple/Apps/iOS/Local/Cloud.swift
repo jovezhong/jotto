@@ -286,7 +286,12 @@ enum Cloud {
     /// hears, so its titles and tidying stay on this iPhone.
     @MainActor static var canWrite: Bool { isOn && !onlyHears(service) }
 
-    @MainActor static var key: String? { Keychain.read(account: service.rawValue) }
+    @MainActor static var key: String? {
+        // Read so views that show where audio goes redraw when one is
+        // saved: the Keychain itself can't be observed.
+        _ = config.keyRevision
+        return Keychain.read(account: service.rawValue)
+    }
 
     @MainActor static var baseURL: URL? { baseURL(for: service) }
 

@@ -625,6 +625,7 @@ struct ProcessingView: View {
         draftKey = key
         guard key != (Keychain.read(account: Cloud.service.rawValue) ?? "") else { return }
         Keychain.save(key, account: Cloud.service.rawValue)
+        config.keyRevision += 1
         Task { await runCheck() }
         Pipeline.shared.languageChanged()
     }
