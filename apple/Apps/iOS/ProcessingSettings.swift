@@ -238,6 +238,26 @@ struct ProcessingView: View {
                 }
                 .sensoryFeedback(.selection, trigger: config.cloudService)
 
+                if Cloud.service == .elevenLabs {
+                    // Its own endpoint, already right: shown so it can be
+                    // checked against the service, but not to be typed into.
+                    hairline
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Address")
+                            .font(.scaled(13, .regular, relativeTo: .footnote))
+                            .foregroundStyle(Color.jText3)
+                        Text(Cloud.elevenLabsBase.replacingOccurrences(of: "https://", with: ""))
+                            .font(.system(size: 14, design: .monospaced))
+                            .foregroundStyle(Color.jText2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .accessibilityLabel("Address, \(Cloud.elevenLabsBase)")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                }
+
                 if Cloud.service == .compatible {
                     hairline
                     VStack(alignment: .leading, spacing: 2) {
@@ -325,13 +345,27 @@ struct ProcessingView: View {
             }
 
             CardSectionTitle("Models").padding(.top, 28)
-            VStack(spacing: 0) {
-                modelRow(.transcribe)
-                hairline
-                modelRow(.write)
+            if Cloud.onlyHears(Cloud.service) {
+                VStack(spacing: 0) {
+                    modelRow(.transcribe)
+                }
+                .card()
+            } else {
+                VStack(spacing: 0) {
+                    modelRow(.transcribe)
+                    hairline
+                    modelRow(.write)
+                }
+                .card()
             }
-            .card()
-            if openSlot != nil || nextSlot != nil {
+            if Cloud.onlyHears(Cloud.service) {
+                Text("This service only hears: recordings get their words, and who said what, but no title or tidying. Those come from On this iPhone.")
+                    .font(.scaled(13, .regular, relativeTo: .footnote))
+                    .foregroundStyle(Color.jText3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 4)
+            } else if openSlot != nil || nextSlot != nil {
                 Text(Cloud.service == .openRouter
                      ? "Any other model goes in as OpenRouter names it, like provider/model. Return to use it."
                      : "Any other model goes in as your service names it. Return to use it.")
@@ -363,7 +397,7 @@ struct ProcessingView: View {
                 Link(destination: keys) {
                     HStack(spacing: 6) {
                         // Each service by name: "Get an OpenRouter key", "Get a Bailian key".
-                        Text("Get \(Cloud.service == .openRouter ? "an" : "a") \(Cloud.service.name) key, and what it costs")
+                        Text("Get \(Cloud.service.article) \(Cloud.service.name) key, and what it costs")
                         Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
                     }
                     .font(.scaled(15, .medium, relativeTo: .subheadline))
@@ -391,6 +425,7 @@ struct ProcessingView: View {
     static func shortDetail(_ service: Cloud.Service) -> String {
         switch service {
         case .openRouter: "One key for everything. Recommended."
+        case .elevenLabs: "Tells speakers apart, and times every word."
         case .bailian: "Alibaba Cloud. One key for everything. Recommended."
         case .siliconFlow: "One key for everything."
         case .compatible: "Any service built like OpenAI's, at its address."
@@ -405,6 +440,7 @@ struct ProcessingView: View {
     private var serviceDetail: String {
         switch Cloud.service {
         case .openRouter: "One key for transcription and polish. Recommended."
+        case .elevenLabs: "Its speech-to-text endpoint, which only hears: recordings get their words and speakers, but no title or tidying. The key and the address both come from ElevenLabs."
         case .bailian: "Alibaba Cloud's model service (Bailian). One key for transcription and polish. Recommended."
         case .siliconFlow: "A model service in China mainland. One key for transcription and polish."
         case .compatible where region.isChinaMainland:
@@ -417,6 +453,7 @@ struct ProcessingView: View {
     private var keyPage: URL? {
         switch Cloud.service {
         case .openRouter: URL(string: "https://openrouter.ai/keys")
+        case .elevenLabs: URL(string: "https://elevenlabs.io/app/developers/api-keys")
         case .bailian: URL(string: "https://bailian.console.aliyun.com/?tab=model#/api-key")
         case .siliconFlow: URL(string: "https://cloud.siliconflow.cn/account/ak")
         case .compatible: nil

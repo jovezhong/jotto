@@ -87,6 +87,10 @@ final class AppConfig {
     var siliconFlowWriteModel: String {
         didSet { UserDefaults.standard.set(siliconFlowWriteModel, forKey: "siliconFlowWriteModel") }
     }
+    /// And on ElevenLabs, which only hears.
+    var elevenLabsTranscribeModel: String {
+        didSet { UserDefaults.standard.set(elevenLabsTranscribeModel, forKey: "elevenLabsTranscribeModel") }
+    }
     /// And on Alibaba Cloud's Bailian, also from the App Store in China mainland.
     var bailianTranscribeModel: String {
         didSet { UserDefaults.standard.set(bailianTranscribeModel, forKey: "bailianTranscribeModel") }
@@ -107,6 +111,7 @@ final class AppConfig {
         compatibleWriteModel = defaults.string(forKey: "compatibleWriteModel") ?? Cloud.defaultCompatibleWriteModel
         siliconFlowTranscribeModel = defaults.string(forKey: "siliconFlowTranscribeModel") ?? Cloud.defaultSiliconFlowTranscribeModel
         siliconFlowWriteModel = defaults.string(forKey: "siliconFlowWriteModel") ?? Cloud.defaultSiliconFlowWriteModel
+        elevenLabsTranscribeModel = defaults.string(forKey: "elevenLabsTranscribeModel") ?? Cloud.defaultElevenLabsTranscribeModel
         bailianTranscribeModel = defaults.string(forKey: "bailianTranscribeModel") ?? Cloud.defaultBailianTranscribeModel
         bailianWriteModel = defaults.string(forKey: "bailianWriteModel") ?? Cloud.defaultBailianWriteModel
         // Before 2026-11-11 there was one language, or Automatic (none).
