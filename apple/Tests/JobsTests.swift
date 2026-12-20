@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+@testable import Jotto
+
+/// Who does which job: hearing and writing are picked apart, since some
+/// services only hear and some only write.
+struct JobsTests {
+    @Test func elevenLabsOnlyHears() {
+        #expect(Cloud.Service.elevenLabs.hears)
+        #expect(!Cloud.Service.elevenLabs.writes)
+        #expect(Cloud.Service.elevenLabs.does(.transcribe))
+        #expect(!Cloud.Service.elevenLabs.does(.write))
+    }
+
+    @Test func theOthersDoBoth() {
+        for service in Cloud.Service.allCases where service != .elevenLabs {
+            #expect(service.does(.transcribe) && service.does(.write), "\(service)")
+        }
+    }
+
+    /// A named service takes one key for both jobs; "Other service" has
+    /// an address for each job, so a key for each.
+    @Test func keysAreSharedExceptAtAnAddress() {
+        #expect(Cloud.account(.openRouter, for: .transcribe) == Cloud.account(.openRouter, for: .write))
+        #expect(Cloud.account(.bailian, for: .transcribe) == Cloud.account(.bailian, for: .write))
+        #expect(Cloud.account(.compatible, for: .transcribe) != Cloud.account(.compatible, for: .write))
+        // Where keys saved before 1.2 already are.
+        #expect(Cloud.account(.openRouter, for: .transcribe) == "openRouter")
+        #expect(Cloud.account(.compatible, for: .transcribe) == "compatible")
+    }
+
+    // MARK: Settings saved before 1.2, when one switch sent both jobs out
+
+    @Test func ownKeyBeforeMeansBothJobsOnTheService() {
+        let moved = AppConfig.sources(transcribeWith: nil, writeWith: nil, usedOwnKey: true)
+        #expect(moved.transcribe == .service)
+        #expect(moved.write == .service)
+    }
+
+    @Test func onThisIPhoneBeforeStaysOnThisIPhone() {
+        let moved = AppConfig.sources(transcribeWith: nil, writeWith: nil, usedOwnKey: false)
+        #expect(moved.transcribe == .phone)
+        #expect(moved.write == .phone)
+    }
+
+    @Test func whatWasPickedSinceWins() {
+        let moved = AppConfig.sources(transcribeWith: "off", writeWith: "service", usedOwnKey: false)
+        #expect(moved.transcribe == .off)
+        #expect(moved.write == .service)
+    }
+
+    /// Writing is never off by itself, and a value this version doesn't
+    /// know falls back to what the old switch said.
+    @Test func writingIsNeverOff() {
+        #expect(AppConfig.sources(transcribeWith: "phone", writeWith: "off", usedOwnKey: true).write == .phone)
+        #expect(AppConfig.sources(transcribeWith: "elsewhere", writeWith: nil, usedOwnKey: true).transcribe == .service)
+    }
+
+    // MARK: Addresses
+
+    @Test func knownServicesAreToldByHost() {
+        #expect(Cloud.provider(of: "https://api.openai.com/v1") == "OpenAI")
+        #expect(Cloud.provider(of: " https://api.groq.com/openai/v1 ") == "Groq")
+        #expect(Cloud.provider(of: "https://api.deepseek.com/v1") == "DeepSeek")
+        #expect(Cloud.provider(of: "https://api.eu.residency.elevenlabs.io/v1") == "ElevenLabs")
+        #expect(Cloud.provider(of: "https://notopenai.com/v1") == nil)
+        #expect(Cloud.provider(of: "not an address") == nil)
+    }
+
+    /// From the App Store in China mainland, services from elsewhere aren't used.
+    @Test func servicesFromOutsideChinaMainland() {
+        #expect(Cloud.isAbroad("https://api.openai.com/v1"))
+        #expect(Cloud.isAbroad("https://api.elevenlabs.io/v1"))
+        #expect(!Cloud.isAbroad("https://api.deepseek.com/v1"))
+        #expect(!Cloud.isAbroad("https://api.siliconflow.cn/v1"))
+        #expect(Cloud.isAbroad("https://api.siliconflow.com/v1"))
+    }
+
+    /// ElevenLabs typed as an address: its own endpoint on that host,
+    /// whatever path was typed.
+    @Test func elevenLabsEndpointOnATypedHost() {
+        #expect(Cloud.elevenLabsEndpoint(URL(string: "https://api.eu.residency.elevenlabs.io/v1"))?.absoluteString
+                == "https://api.eu.residency.elevenlabs.io/v1/speech-to-text")
+        #expect(Cloud.elevenLabsEndpoint(URL(string: "https://api.elevenlabs.io"))?.absoluteString == Cloud.elevenLabsBase)
+        #expect(Cloud.elevenLabsEndpoint(nil) == nil)
+    }
+
+    // MARK: Record only
+
+    private func recording() -> LocalRecording {
+        LocalRecording(id: "a", startedAt: Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test func aRecordingTakesItsModeOnce() {
+        var r = recording()
+        r.settleMode(recordOnly: true)
+        #expect(r.isRecordOnly)
+        // Transcription turned on while it goes on: still audio only.
+        r.settleMode(recordOnly: false)
+        #expect(r.isRecordOnly)
+    }
+
+    /// The stop arrives first, the start never did: settled then, rather
+    /// than left neither one thing nor the other.
+    @Test func settledByWhateverComesFirst() {
+        var r = recording()
+        #expect(r.recordOnly == nil)
+        r.settleMode(recordOnly: false)
+        #expect(r.recordOnly == false)
+    }
+
+    /// One already under way, saved by a version that didn't say: its
+    /// parts are transcribed as they would have been.
+    @Test func oneAlreadyUnderWayIsLeftAlone() {
+        var r = recording()
+        r.segments[0] = LocalSegment(index: 0, offset: 0, duration: 60)
+        r.settleMode(recordOnly: true)
+        #expect(r.recordOnly == nil)
+        #expect(!r.isRecordOnly)
+    }
+}
