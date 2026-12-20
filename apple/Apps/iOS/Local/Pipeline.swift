@@ -17,6 +17,9 @@ final class Pipeline {
     /// Why recordings are waiting rather than being transcribed, for the
     /// screens: the speech model is downloading, or can't be had.
     private(set) var waiting: String?
+    /// What they wait on is a key or an address that doesn't work: nothing
+    /// is running, and it won't clear by itself.
+    private(set) var waitingNeedsKey = false
     /// What's waiting is a speech model that didn't come: worth a Try again.
     private(set) var modelsStuck = false
 
@@ -771,12 +774,14 @@ final class Pipeline {
                 $0.segments.values.contains { $0.phrases == nil && $0.failed == nil }
             }
             waiting = pending ? "Transcription is off" : nil
+            waitingNeedsKey = false
             modelsStuck = false
             return
         }
         // Qwen3-ASR (or your own key's service) hears the language itself.
         if AppConfig.shared.usesQwen || Cloud.isOn {
             waiting = nil
+            waitingNeedsKey = false
             return
         }
         let models = SpeechModels.shared
@@ -786,12 +791,14 @@ final class Pipeline {
         await models.ensure(wanted)
         modelsStuck = wanted.contains(where: models.failed.contains)
         waiting = modelsStuck ? "Couldn't get the speech model" : nil
+        waitingNeedsKey = false
     }
 
     /// Try again, from the transcript: ask for the speech models afresh.
     func retryModels() {
         modelsStuck = false
         waiting = nil
+        waitingNeedsKey = false
         languageChanged()
     }
 
@@ -919,11 +926,13 @@ final class Pipeline {
                         if rec.locale == nil, let language = heard.language, language.count <= 3 { rec.locale = language }
                     }
                     waiting = nil
+                    waitingNeedsKey = false
                     PhoneLog.shared.note("cloud_asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(heard.phrases.count)")
                 } catch let failure as Cloud.Failure where failure.isPassing {
                     // Offline, busy or a key problem: wait, and say why.
                     transcriberNotReady = true
                     waiting = failure.localizedDescription
+                    waitingNeedsKey = failure.needsTheKey
                     PhoneLog.shared.note("cloud_asr_waiting", failure.localizedDescription)
                 } catch {
                     store.update(id, startedAt: r.startedAt) { $0.segments[index]?.failed = error.localizedDescription }
@@ -939,6 +948,7 @@ final class Pipeline {
                         if rec.locale == nil, let language = heard.language { rec.locale = language }
                     }
                     waiting = nil
+                    waitingNeedsKey = false
                     PhoneLog.shared.note("qwen_asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(heard.phrases.count)")
                 } catch {
                     if deferInBackground("qwen", id: id, index: index, error) { return }
@@ -968,6 +978,7 @@ final class Pipeline {
                 }
                 store.update(id, startedAt: r.startedAt) { $0.segments[index]?.phrases = phrases }
                 waiting = nil
+                waitingNeedsKey = false
                 PhoneLog.shared.note("asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(phrases.count)")
             } catch OnDeviceTranscriber.Failure.notReady(let why) {
                 transcriberNotReady = true

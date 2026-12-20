@@ -287,6 +287,7 @@ enum Cloud {
     @MainActor static var canWrite: Bool { isOn && !onlyHears(service) }
 
     @MainActor static var key: String? {
+
         // Read so views that show where audio goes redraw when one is
         // saved: the Keychain itself can't be observed.
         _ = config.keyRevision
@@ -313,10 +314,21 @@ enum Cloud {
             switch self {
             case .noKey: "No API key yet. Add one in Settings → Processing."
             case .badAddress: "The service address doesn't look right. Check it in Settings → Processing."
-            case .rejected: "The API key was turned down. Check it in Settings → Processing."
+            // Short: the Days row gives it one line.
+            case .rejected: "API key didn't work · Settings → Processing"
             case let .unreachable(why): "Couldn't reach the transcription service. \(why)"
             case let .refused(why): why
             case .unreadable: "The service's answer couldn't be read."
+            }
+        }
+
+        /// Waiting won't clear this: only the person can, by putting in a
+        /// key or an address that works. The parts that were waiting go on
+        /// as soon as it's fixed, without asking again.
+        var needsTheKey: Bool {
+            switch self {
+            case .rejected, .noKey, .badAddress: true
+            case .unreachable, .refused, .unreadable: false
             }
         }
 
