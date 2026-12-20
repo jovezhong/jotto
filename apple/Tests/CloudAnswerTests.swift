@@ -21,7 +21,9 @@ struct CloudAnswerTests {
           {"text":"Hi,","start":1.4,"end":1.6,"type":"word","speaker_id":"speaker_1","logprob":-0.1},
           {"text":" ","start":1.6,"end":1.7,"type":"spacing","speaker_id":"speaker_1","logprob":0},
           {"text":"how","start":1.7,"end":1.9,"type":"word","speaker_id":"speaker_1","logprob":-0.1},
+          {"text":" ","start":1.9,"end":2.0,"type":"spacing","speaker_id":"speaker_1","logprob":0},
           {"text":"are","start":2.0,"end":2.1,"type":"word","speaker_id":"speaker_1","logprob":-0.1},
+          {"text":" ","start":2.1,"end":2.2,"type":"spacing","speaker_id":"speaker_1","logprob":0},
           {"text":"you?","start":2.2,"end":2.5,"type":"word","speaker_id":"speaker_1","logprob":-0.1}
          ]}
         """)

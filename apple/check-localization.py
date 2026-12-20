@@ -38,8 +38,22 @@ def check_bundles():
 
 
 def placeholders(text):
-    tokens = re.findall(r"%[0-9]+\$[@a-z]+|%[@a-z]+|%%|\$\{[^}]+\}", text)
-    return sorted(re.sub(r"^%[0-9]+\$", "%", token) for token in tokens)
+    """The values a text takes, by place: a translation that moves one has
+    to say which it means (%2$@), or a number is read where a word was sent."""
+    by_place, following = {}, 1
+    for number, kind in re.findall(r"%(?:([0-9]+)\$)?[-+0#]*[0-9]*(?:\.[0-9]+)?((?:ll|l|h)?[@dfsu])", text):
+        place = int(number) if number else following
+        if not number:
+            following += 1
+        by_place[place] = kind
+    return [by_place[place] for place in sorted(by_place)] + sorted(re.findall(r"\$\{[^}]+\}", text))
+
+
+def texts(localization):
+    """One text, or one per plural form."""
+    if "stringUnit" in localization:
+        return [localization["stringUnit"]]
+    return [form["stringUnit"] for form in localization["variations"]["plural"].values()]
 
 
 def check_extraction():
@@ -56,9 +70,11 @@ def check_extraction():
     for key in sorted(extracted):
         entry = catalog[key]
         if entry.get("shouldTranslate", True):
-            unit = entry["localizations"]["zh-Hans"]["stringUnit"]
-            assert unit["state"] == "translated" and unit["value"], key
-            assert placeholders(key) == placeholders(unit["value"]), key
+            english = entry["localizations"].get("en")
+            source = texts(english)[0]["value"] if english else key
+            for unit in texts(entry["localizations"]["zh-Hans"]):
+                assert unit["state"] == "translated" and unit["value"], key
+                assert placeholders(source) == placeholders(unit["value"]), key
 
 
 def check_formatting(contents):
