@@ -42,14 +42,17 @@ final class AppConfig {
         didSet { UserDefaults.standard.set(notifiesWhenReady, forKey: "notifiesWhenReady") }
     }
 
-    /// Which model hears recordings on this iPhone: Apple's, built in, or
-    /// Qwen3-ASR once it's downloaded (`SpeechPack`).
-    enum SpeechModel: String { case apple, qwen }
+    /// Which model hears recordings on this iPhone: Apple's, built in,
+    /// Qwen3-ASR once it's downloaded (`SpeechPack`), or none at all:
+    /// record only, keeping the audio without a transcript.
+    enum SpeechModel: String { case apple, qwen, recordOnly }
     var speechModel: SpeechModel {
         didSet { UserDefaults.standard.set(speechModel.rawValue, forKey: "speechModel") }
     }
     /// Qwen3-ASR picked and on the phone.
     var usesQwen: Bool { speechModel == .qwen && SpeechPack.shared.isReady }
+    /// Record only: no transcription, no title from text, just the audio.
+    var isRecordOnly: Bool { speechModel == .recordOnly }
 
     /// "Your own API key" chosen in Processing (the key is in the Keychain).
     var usesOwnKey: Bool {

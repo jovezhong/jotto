@@ -166,6 +166,12 @@ struct LiveView: View {
             .map { $0.clean ?? $0.text }
     }
 
+    /// This recording is keeping audio only, with no words coming.
+    private var audioOnly: Bool {
+        if let detail { return detail.isRecordOnly }
+        return AppConfig.shared.isRecordOnly
+    }
+
     private var captions: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(lines.dropLast().enumerated()), id: \.offset) { _, line in
@@ -179,7 +185,10 @@ struct LiveView: View {
             }
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
                 let blink = reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-                (Text(lines.last.map(tail) ?? "Listening. Text arrives about a minute behind")
+                let prompt = audioOnly
+                    ? "Listening. Audio is saved when you stop"
+                    : "Listening. Text arrives about a minute behind"
+                (Text(lines.last.map(tail) ?? prompt)
                     .foregroundStyle(lines.isEmpty ? Color.ink500 : Color.ink50)
                     + Text("▍").foregroundStyle(Color.jLive.opacity(blink ? 1 : 0)))
                     .font(.caption22)

@@ -8,3 +8,6 @@ build/
 # Private notes and App Store materials stay on this Mac
 docs/
 store/
+
+# Screenshots and notes from checking the app
+.verify/

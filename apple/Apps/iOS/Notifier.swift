@@ -87,6 +87,7 @@ final class Notifier: NSObject {
 
     /// The summary when there is one, else how the recording begins.
     private static func overview(_ r: LocalRecording) -> String {
+        if r.isRecordOnly { return "Audio only. No transcript." }
         if let summary = r.summary, !summary.isEmpty { return summary }
         let said = LocalStore.transcript(r).filter { $0.backchannel != true }.map { $0.clean ?? $0.text }
         let text = said.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

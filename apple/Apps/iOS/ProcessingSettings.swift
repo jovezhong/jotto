@@ -45,7 +45,10 @@ struct ProcessingView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "Processing", detail: "How your recordings turn into text.") { dismiss() }
+                PageHeader(title: "Processing",
+                           detail: config.isRecordOnly
+                               ? "Recordings keep their audio, without a transcript."
+                               : "How your recordings turn into text.") { dismiss() }
 
                 HStack(alignment: .top, spacing: 10) {
                     ChoiceCard(
@@ -123,6 +126,7 @@ struct ProcessingView: View {
 
     private func choose(ownKey: Bool) {
         config.usesOwnKey = ownKey
+        if ownKey, config.isRecordOnly { config.speechModel = .apple }
         // Parts waiting for a model can go now, the other way.
         Pipeline.shared.languageChanged()
     }
@@ -134,54 +138,57 @@ struct ProcessingView: View {
             CardSectionTitle("On this iPhone").padding(.top, 28)
             VStack(spacing: 0) {
                 SpeechMenuRow(open: openBinding(.speech), pick: pick, remove: { confirmingRemove = true })
-                if !config.usesQwen {
-                    Rectangle().fill(Color.jHairline).frame(height: 1).padding(.leading, 16)
-                    // Only Apple's model needs telling, so the row is here only with it.
-                    NavigationLink(value: Route.language) {
-                        HStack(spacing: 6) {
-                            Text("Languages").font(.reading).foregroundStyle(Color.jText)
-                            Spacer(minLength: 8)
-                            Text(config.languages.count == 1
-                                 ? LanguageView.name(config.languages[0])
-                                 : config.languages.map(LanguageView.shortName).joined(separator: ", "))
-                                .font(.scaled(15, .medium, relativeTo: .subheadline))
-                                .foregroundStyle(Color.jText2)
-                                .lineLimit(1)
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.jText4)
+                if !config.isRecordOnly {
+                    if !config.usesQwen {
+                        Rectangle().fill(Color.jHairline).frame(height: 1).padding(.leading, 16)
+                        // Only Apple's model needs telling, so the row is here only with it.
+                        NavigationLink(value: Route.language) {
+                            HStack(spacing: 6) {
+                                Text("Languages").font(.reading).foregroundStyle(Color.jText)
+                                Spacer(minLength: 8)
+                                Text(config.languages.count == 1
+                                     ? LanguageView.name(config.languages[0])
+                                     : config.languages.map(LanguageView.shortName).joined(separator: ", "))
+                                    .font(.scaled(15, .medium, relativeTo: .subheadline))
+                                    .foregroundStyle(Color.jText2)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.jText4)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 56)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 56)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    Rectangle().fill(Color.jHairline).frame(height: 1).padding(.leading, 16)
+                    HStack(spacing: 6) {
+                        Text("Tidying and titles").font(.reading).foregroundStyle(Color.jText)
+                        Spacer(minLength: 8)
+                        Text(Editor.isAvailable ? "Apple" : "Not on this iPhone")
+                            .font(.scaled(15, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(Editor.isAvailable ? Color.jText2 : Color.jText3)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 56)
+                    .accessibilityElement(children: .combine)
                 }
-                Rectangle().fill(Color.jHairline).frame(height: 1).padding(.leading, 16)
-                HStack(spacing: 6) {
-                    Text("Tidying and titles").font(.reading).foregroundStyle(Color.jText)
-                    Spacer(minLength: 8)
-                    Text(Editor.isAvailable ? "Apple" : "Not on this iPhone")
-                        .font(.scaled(15, .medium, relativeTo: .subheadline))
-                        .foregroundStyle(Editor.isAvailable ? Color.jText2 : Color.jText3)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 56)
-                .accessibilityElement(children: .combine)
             }
             .card()
             .animation(.easeOut(duration: 0.2), value: config.usesQwen)
+            .animation(.easeOut(duration: 0.2), value: config.isRecordOnly)
 
-            Text(Editor.isAvailable
-                 ? "Tidying takes out fillers and gives each recording a title."
-                 : "Without Apple Intelligence, recordings keep the words as said, without a title.")
+            Text(tidyNote)
                 .font(.scaled(13, .regular, relativeTo: .footnote))
                 .foregroundStyle(Color.jText3)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .padding(.horizontal, 4)
 
-            OwnKeyExtras()
-                .padding(.top, 28)
+            if !config.isRecordOnly {
+                OwnKeyExtras()
+                    .padding(.top, 28)
+            }
         }
         // The same centred alert as deleting a recording.
         .alert("Remove \(SpeechPack.name)?", isPresented: $confirmingRemove) {
@@ -194,12 +201,20 @@ struct ProcessingView: View {
 
     private func pick(_ model: AppConfig.SpeechModel) {
         if model == .qwen, !SpeechPack.shared.isReady {
+            if config.isRecordOnly { config.speechModel = .qwen }
             SpeechPack.shared.download()
             return
         }
         guard config.speechModel != model else { return }
         config.speechModel = model
         Pipeline.shared.languageChanged()
+    }
+
+    private var tidyNote: String {
+        if config.isRecordOnly { return "Recordings keep their audio, with no transcript or title." }
+        return Editor.isAvailable
+            ? "Tidying takes out fillers and gives each recording a title."
+            : "Without Apple Intelligence, recordings keep the words as said, without a title."
     }
 
     // MARK: Your own key
@@ -719,7 +734,7 @@ private struct SpeechMenuRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ExpandRow(title: "Speech to text", value: value, open: $open) {
-                ChoiceLine(name: "Apple", detail: "Built in", selected: !config.usesQwen, first: true) { choose(.apple) }
+                ChoiceLine(name: "Apple", detail: "Built in", selected: usesApple, first: true) { choose(.apple) }
                 ChoiceLine(name: SpeechPack.name,
                            detail: pack.isReady ? "Many languages, even mixed" : "Many languages · \(SpeechPack.sizeLabel)",
                            selected: config.usesQwen) { choose(.qwen) } trailing: {
@@ -741,6 +756,8 @@ private struct SpeechMenuRow: View {
                         }
                     }
                 }
+                ChoiceLine(name: "Record only", detail: "No transcript, just the audio",
+                           selected: config.isRecordOnly) { choose(.recordOnly) }
             }
 
             if let line = statusLine {
@@ -784,11 +801,16 @@ private struct SpeechMenuRow: View {
     }
 
     private var value: String {
+        if config.isRecordOnly { return "Record only" }
         switch pack.state {
-        case .downloading, .preparing: SpeechPack.name
-        default: config.usesQwen ? SpeechPack.name : "Apple"
+        case .downloading, .preparing:
+            return SpeechPack.name
+        default:
+            return config.usesQwen ? SpeechPack.name : "Apple"
         }
     }
+
+    private var usesApple: Bool { !config.usesQwen && !config.isRecordOnly }
 
     private var warns: Bool {
         if case .failed = pack.state { return true }

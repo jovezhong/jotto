@@ -26,6 +26,8 @@ struct SessionSummary: Decodable, Identifiable, Hashable {
     var place: String? = nil
     /// Saved from part of a recording that started then (Trim → Save as New).
     var trimmedFrom: Date? = nil
+    /// Recorded without transcription: audio only.
+    var recordOnly: Bool? = nil
 }
 
 struct SessionDetail: Decodable, Identifiable {
@@ -56,6 +58,10 @@ struct SessionDetail: Decodable, Identifiable {
     var tidying: Tidying? = nil
     /// Where it was said, as it moved (`Places`).
     var places: [PlaceMark]? = nil
+    /// Recorded without transcription: audio only.
+    var recordOnly: Bool? = nil
+
+    var isRecordOnly: Bool { recordOnly == true }
 
     struct Tidying: Decodable, Hashable {
         let done: Int

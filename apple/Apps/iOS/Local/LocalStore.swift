@@ -54,7 +54,8 @@ final class LocalStore {
                 formatting: Pipeline.shared.tidyProgress(r),
                 naming: Pipeline.shared.describingNow == r.id,
                 place: Places.label(r.places),
-                trimmedFrom: r.trimmedFrom
+                trimmedFrom: r.trimmedFrom,
+                recordOnly: r.recordOnly
             )
         }
     }
@@ -75,7 +76,8 @@ final class LocalStore {
             title: r.title, titleByUser: r.titleByUser, titleSuggestions: r.titleSuggestions,
             summary: r.summary, segmentCount: r.segmentCount, missingSegments: r.missing,
             segments: segments, blocks: blocks, highlights: r.highlights, language: r.locale,
-            tidying: Pipeline.shared.tidyProgress(r), places: r.places
+            tidying: Pipeline.shared.tidyProgress(r), places: r.places,
+            recordOnly: r.recordOnly
         )
     }
 
@@ -115,11 +117,13 @@ final class LocalStore {
     }
 
     /// Deletes the audio of recordings that were transcribed more than
-    /// `days` ago. The text stays. 0 keeps everything.
+    /// `days` ago. The text stays, and record-only recordings keep their
+    /// audio (it is all they have) until deleted. 0 keeps everything.
     func purgeAudio(keepingDays days: Int) {
         guard days > 0 else { return }
         let cutoff = Date.now.addingTimeInterval(-Double(days) * 86_400)
         for r in recordings.values {
+            guard !r.isRecordOnly else { continue }
             guard let done = r.polishedAt, done < cutoff else { continue }
             let dir = AudioFiles.directory.appending(path: r.id)
             if FileManager.default.fileExists(atPath: dir.path) {

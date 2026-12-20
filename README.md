@@ -62,8 +62,9 @@ Pick one in Settings → Processing.
 | Apple | On the iPhone, built in | Up to three languages; jotto works out which one each recording is in |
 | Qwen3-ASR 0.6B | On the iPhone's Neural Engine, after a 950 MB download | Chinese and English mixed in one sentence |
 | Your own API key | OpenRouter, or any OpenAI-compatible service such as Groq, Together or OpenAI (from the App Store in China mainland: SiliconFlow, or another service there) | Telling speakers apart; you pay the service directly |
+| Record only | Nothing on the iPhone | Keeping the raw audio, with no transcript or title |
 
-Titles and tidying are written on the iPhone by Apple Intelligence where it's available, or by the model behind your key.
+Titles and tidying are written on the iPhone by Apple Intelligence where it's available, or by the model behind your key. Choose Record only to skip transcription altogether: recordings are kept as audio, with no transcript or title.
 
 For a feel of how they differ, including a dozen cloud models and what each costs, see [MODELS.md](MODELS.md).
 
@@ -100,7 +101,7 @@ If a run is missed, the next one catches up. To send to more than one place, mak
 ## Privacy
 
 - No account, no server, no analytics, no ads.
-- Recordings and transcripts stay on your iPhone and watch. Audio is deleted 30 days after it's transcribed; you can make that 7 days, a year, or never.
+- Recordings and transcripts stay on your iPhone and watch. Audio from transcribed recordings is deleted 30 days after it's transcribed; you can make that 7 days, a year, or never. Record-only recordings keep their audio until you delete them.
 - Nothing leaves the app unless you send it, or you use your own API key. With a key, audio and text go straight from your iPhone to that service.
 
 The full policy is in [PRIVACY.md](PRIVACY.md), also at [neethanwu.com/jotto/privacy](https://neethanwu.com/jotto/privacy). For help, see [SUPPORT.md](SUPPORT.md) or [neethanwu.com/jotto/support](https://neethanwu.com/jotto/support).

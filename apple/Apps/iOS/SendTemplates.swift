@@ -177,6 +177,9 @@ enum Composer {
         if template.content != .original, let summary = detail.summary {
             out += md ? "> \(summary)\n\n" : "\(summary)\n\n"
         }
+        if detail.isRecordOnly, detail.blocks.isEmpty {
+            out += md ? "_No transcript_\n\n" : "No transcript\n\n"
+        }
 
         switch template.content {
         case .clean, .original:

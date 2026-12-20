@@ -499,8 +499,11 @@ final class SpeechPack: NSObject {
                 try await QwenEngine.shared.prepare()
                 wanted = false
                 state = .ready
-                AppConfig.shared.speechModel = .qwen
-                Pipeline.shared.languageChanged()
+                // Unless Record only was picked while it downloaded.
+                if AppConfig.shared.speechModel != .recordOnly {
+                    AppConfig.shared.speechModel = .qwen
+                    Pipeline.shared.languageChanged()
+                }
                 PhoneLog.shared.note("pack_ready")
             } catch {
                 state = .failed("Downloaded, but it didn't load. \(error.localizedDescription)")

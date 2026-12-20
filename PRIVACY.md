@@ -10,7 +10,7 @@ jotto has no account, no server of ours, no analytics and no ads. We don't colle
 
 ## What jotto keeps, and where
 
-- **Recordings.** Audio is recorded on your Apple Watch or iPhone. The watch passes it to your iPhone over Apple's own link between the two and deletes its copy once the iPhone has it. On the iPhone, audio is removed 30 days after a recording is transcribed; you can change that to 7 days, 1 year or forever in Settings.
+- **Recordings.** Audio is recorded on your Apple Watch or iPhone. The watch passes it to your iPhone over Apple's own link between the two and deletes its copy once the iPhone has it. On the iPhone, audio from a transcribed recording is removed 30 days after it is transcribed; you can change that to 7 days, 1 year or forever in Settings. Record-only recordings keep their audio until you delete them.
 - **Transcripts, titles, highlights and send templates.** These stay on your iPhone until you delete them.
 - **Places,** if you turn on Location (see below). Each is kept with its recording on your iPhone and deleted with it.
 - **Settings.** Kept on your iPhone.
@@ -25,6 +25,8 @@ By default, everything happens on your iPhone:
 - Where Apple Intelligence is available, Apple's on-device language model writes the title and tidies the text. Where it isn't, jotto tidies by fixed rules.
 
 Nothing is sent anywhere for this.
+
+Choose **Record only** in Settings → Processing to skip transcription altogether: recordings are kept as audio, with no transcript or title, and nothing is sent anywhere.
 
 **The optional Qwen3-ASR model.** If you choose to download it, your iPhone fetches the model files through the App Store, the way it fetches an app. If the App Store can't supply them, and in versions built from the source, they come from Hugging Face (huggingface.co) instead; as with any download, Hugging Face then sees your IP address. The model runs on your iPhone; no audio or text is sent to anyone.
 

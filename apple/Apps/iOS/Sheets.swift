@@ -14,22 +14,30 @@ struct SendPanel: View {
 
     init(detail: SessionDetail, title: String) {
         items = [(detail, title)]
+        // No transcript to send: the audio is the thing to share.
+        _withAudio = State(initialValue: detail.isRecordOnly && !detail.segments.isEmpty)
     }
 
     init(day: Date, items: [(detail: SessionDetail, title: String)]) {
         self.day = day
         self.items = items
+        _withAudio = State(initialValue: false)
     }
 
     private var detail: SessionDetail { items[0].detail }
     private var title: String { items[0].title }
+
+    /// A recording kept as audio alone has no words to lay out, so there's
+    /// no template to pick and no format to name: the audio is the thing to
+    /// send, and the only thing.
+    private var audioOnly: Bool { day == nil && detail.isRecordOnly && detail.blocks.isEmpty }
     private var highlightCount: Int { items.reduce(0) { $0 + ($1.detail.highlights?.count ?? 0) } }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.closeDrawer) private var closeDrawer
     private var templates: SendTemplates { .shared }
     @State private var selectedID = SendTemplates.shared.preferred.id
-    @State private var withAudio = false
+    @State private var withAudio: Bool
     @State private var marksHighlights = true
     @State private var audioFile: URL?
     /// The place the file carries, so turning Add the place on or off makes it again.
@@ -64,34 +72,46 @@ struct SendPanel: View {
                 }
             }
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(templates.all) { row($0) }
-                    Button {
-                        editing = SendTemplate(name: "", instruction: "", content: .clean, format: .markdown)
-                    } label: {
-                        HStack(spacing: 12) {
-                            GlyphView(glyph: .plus).frame(width: 16, height: 16).frame(width: 22)
-                            Text("New template").font(.reading).foregroundStyle(Color.jText)
-                            Spacer()
+            if audioOnly {
+                // Nothing to lay out, so nothing to pick: no templates, and
+                // no formats to choose between.
+                Text("This recording has no transcript. Its audio is sent on its own.")
+                    .font(.meta)
+                    .foregroundStyle(Color.jText3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(templates.all) { row($0) }
+                        Button {
+                            editing = SendTemplate(name: "", instruction: "", content: .clean, format: .markdown)
+                        } label: {
+                            HStack(spacing: 12) {
+                                GlyphView(glyph: .plus).frame(width: 16, height: 16).frame(width: 22)
+                                Text("New template").font(.reading).foregroundStyle(Color.jText)
+                                Spacer()
+                            }
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 20)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 }
-                .padding(.horizontal, 20)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+                // As tall as the list, so the drawer fits it; scrolls past that.
+                .frame(maxHeight: listHeight > 0 ? listHeight : nil)
+                .scrollBounceBehavior(.basedOnSize)
+                // Edge to edge, so the scroll bar runs down the drawer's edge
+                // instead of over the rows' formats.
+                .padding(.horizontal, -20)
+                .padding(.top, 8)
             }
-            // As tall as the list, so the drawer fits it; scrolls past that.
-            .frame(maxHeight: listHeight > 0 ? listHeight : nil)
-            .scrollBounceBehavior(.basedOnSize)
-            // Edge to edge, so the scroll bar runs down the drawer's edge
-            // instead of over the rows' formats.
-            .padding(.horizontal, -20)
-            .padding(.top, 8)
 
-            if highlightCount > 0, template.content != .highlights {
+            if !audioOnly, highlightCount > 0, template.content != .highlights {
                 Rectangle().fill(Color.jSheetHairline).frame(height: 1)
                 Toggle(isOn: $marksHighlights) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -105,18 +125,30 @@ struct SendPanel: View {
             }
 
             if day == nil, !detail.segments.isEmpty {
-                Rectangle().fill(Color.jSheetHairline).frame(height: 1)
-                Toggle(isOn: $withAudio) {
+                if audioOnly {
+                    // The audio always goes: there's nothing else to send.
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Attach the audio").font(.rowTitle).foregroundStyle(Color.jText)
+                        Text("The audio").font(.rowTitle).foregroundStyle(Color.jText)
                         Text(audioDetail).font(.metaSmall).foregroundStyle(Color.jText3)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+                } else {
+                    Rectangle().fill(Color.jSheetHairline).frame(height: 1)
+                    Toggle(isOn: $withAudio) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Attach the audio").font(.rowTitle).foregroundStyle(Color.jText)
+                            Text(audioDetail).font(.metaSmall).foregroundStyle(Color.jText3)
+                        }
+                    }
+                    .toggleStyle(JottoToggleStyle())
+                    .padding(.vertical, 12)
                 }
-                .toggleStyle(JottoToggleStyle())
-                .padding(.vertical, 12)
             }
 
-            if let placeDetail {
+            // Audio only: the place rides along in the file, so there's
+            // nothing to switch.
+            if let placeDetail, !audioOnly {
                 Rectangle().fill(Color.jSheetHairline).frame(height: 1)
                 Toggle(isOn: placeBinding) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -129,19 +161,21 @@ struct SendPanel: View {
             }
 
             HStack(spacing: 10) {
-                Button {
-                    UIPasteboard.general.string = markdown
-                    templates.recordUse(template.id)
-                    copied = true
-                } label: {
-                    Text(copied ? "Copied" : "Copy")
-                        .font(.label)
-                        .foregroundStyle(Color.jText)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.jSheetFill, in: Capsule())
+                if !audioOnly {
+                    Button {
+                        UIPasteboard.general.string = markdown
+                        templates.recordUse(template.id)
+                        copied = true
+                    } label: {
+                        Text(copied ? "Copied" : "Copy")
+                            .font(.label)
+                            .foregroundStyle(Color.jText)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(Color.jSheetFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 140)
                 }
-                .buttonStyle(.plain)
-                .frame(width: 140)
 
                 Button {
                     templates.recordUse(template.id)
@@ -262,6 +296,10 @@ struct SendPanel: View {
     }
 
     private var shareItems: [Any] {
+        // Audio only: the file, with no text to go beside it.
+        if audioOnly {
+            return withAudio ? [audioFile].compactMap { $0 } : []
+        }
         let name = TranscriptEntity.fileName(
             title: day.map { $0.formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? title,
             date: day ?? detail.startedAt, markdown: template.format == .markdown)

@@ -150,7 +150,7 @@ struct FlowCard: View {
             Button(action: change) {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("How a recording becomes text")
+                        Text(config.isRecordOnly ? "How a recording is kept" : "How a recording becomes text")
                             .font(.scaled(13, .medium, relativeTo: .footnote))
                             .foregroundStyle(Color.jText2)
                         Spacer(minLength: 8)
@@ -166,7 +166,7 @@ struct FlowCard: View {
 
                     FlowSteps(steps: [
                         .init(icon: .symbol("applewatch"), label: "Records", value: "Apple Watch"),
-                        .init(icon: .symbol("iphone"), label: "Transcribes", value: transcribes),
+                        .init(icon: .symbol("iphone"), label: "Transcribes", value: transcribes, off: config.isRecordOnly),
                         .init(icon: .symbol("text.alignleft"), label: "Tidies and titles", value: tidies ?? "Off", off: tidies == nil),
                     ])
                     .padding(.top, 18)
@@ -208,11 +208,13 @@ struct FlowCard: View {
     }
 
     private var transcribes: String {
-        Cloud.isOn ? Cloud.sendsTo : "This iPhone"
+        if config.isRecordOnly { return "Off" }
+        return Cloud.isOn ? Cloud.sendsTo : "This iPhone"
     }
 
     /// Nil when nothing on this iPhone can: no Apple Intelligence here.
     private var tidies: String? {
+        if config.isRecordOnly { return nil }
         if Cloud.isOn { return Cloud.sendsTo }
         return Editor.isAvailable ? "Apple" : nil
     }
