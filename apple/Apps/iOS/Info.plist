@@ -49,6 +49,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>jotto reads the name of the event on your calendar at the time of a recording, to name the recording after it. Events are read on this iPhone and never changed.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>jotto uses your location only while a recording goes on and until it's transcribed, so a recording your watch starts with this iPhone locked gets its place and turns into text as you go. Places stay on this iPhone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

@@ -86,7 +86,7 @@ struct DayPicker: View {
                     .foregroundStyle(Color.jText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                CircleIconButton(glyph: .close, label: "Close", fill: .jSheetFill) { closeDrawer?() }
+                CircleIconButton(glyph: .close, label: String(localized: "Close"), fill: .jSheetFill) { closeDrawer?() }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 10)
@@ -175,7 +175,7 @@ struct DayPicker: View {
             closeDrawer?()
         } label: {
             VStack(spacing: 2) {
-                let number = date.formatted(.dateTime.day())
+                let number = Calendar.current.component(.day, from: date).formatted()
                 Text(number)
                     .font(.system(size: 16, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Color.jBg : muted ? Color.jText5 : Color.jText)
@@ -196,7 +196,7 @@ struct DayPicker: View {
         .buttonStyle(.plain)
         .disabled(future)
         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
-        .accessibilityValue(hasRecordings ? "Has recordings" : "")
+        .accessibilityValue(hasRecordings ? String(localized: "Has recordings") : "")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

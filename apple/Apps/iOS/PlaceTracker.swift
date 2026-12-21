@@ -28,7 +28,7 @@ final class PlaceTracker: NSObject {
         didSet {
             guard wantsPlaces != oldValue else { return }
             UserDefaults.standard.set(wantsPlaces, forKey: Self.key)
-            PhoneLog.shared.note("place_switch", wantsPlaces ? "on \(permissionLabel)" : "off")
+            PhoneLog.shared.note("place_switch", wantsPlaces ? "on \(permissionWord)" : "off")
             update(wantsPlaces ? "switch on" : "switch off")
         }
     }
@@ -109,6 +109,17 @@ final class PlaceTracker: NSObject {
 
     var permissionLabel: String {
         switch permission {
+        case .authorizedAlways: String(localized: "Always")
+        case .authorizedWhenInUse: String(localized: "While Using")
+        case .denied, .restricted: String(localized: "Not allowed")
+        default: String(localized: "Not asked")
+        }
+    }
+
+    /// The same for the diagnostics, which stay in English whatever the
+    /// language of the phone, so a log reads the same from anyone.
+    private var permissionWord: String {
+        switch permission {
         case .authorizedAlways: "Always"
         case .authorizedWhenInUse: "While Using"
         case .denied, .restricted: "Not allowed"
@@ -177,7 +188,7 @@ final class PlaceTracker: NSObject {
         partsLastBeat = 0
         UIDevice.current.isBatteryMonitoringEnabled = true
         batteryAtStart = battery
-        PhoneLog.shared.note("place_start", "\(why) \(permissionLabel)\(isPrecise ? "" : " approximate") \(isClose ? "close" : "coarse") \(batteryText)")
+        PhoneLog.shared.note("place_start", "\(why) \(permissionWord)\(isPrecise ? "" : " approximate") \(isClose ? "close" : "coarse") \(batteryText)")
         heartbeat?.cancel()
         heartbeat = Task { [weak self] in
             while !Task.isCancelled {
@@ -301,15 +312,15 @@ extension PlaceTracker: CLLocationManagerDelegate {
             let before = permission
             permission = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
-            PhoneLog.shared.note("place_auth", "\(permissionLabel)\(isPrecise ? "" : " approximate")")
+            PhoneLog.shared.note("place_auth", "\(permissionWord)\(isPrecise ? "" : " approximate")")
             // Changed between While Using and Always: start over, so the
             // arrow and the all-day following match.
-            if isFollowing, permission != before { stop("permission \(permissionLabel)") }
+            if isFollowing, permission != before { stop("permission \(permissionWord)") }
             if permission == .authorizedWhenInUse, wantsAlways {
                 wantsAlways = false
                 self.manager.requestAlwaysAuthorization()
             }
-            update("permission \(permissionLabel)")
+            update("permission \(permissionWord)")
         }
     }
 

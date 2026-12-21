@@ -17,6 +17,12 @@ final class Pipeline {
     /// Why recordings are waiting rather than being transcribed, for the
     /// screens: the speech model is downloading, or can't be had.
     private(set) var waiting: String?
+    /// What they wait on is a key or an address that doesn't work: nothing
+    /// is running, and it won't clear by itself.
+    private(set) var waitingNeedsKey = false
+    /// The service that tidies and titles turned its key down: said on
+    /// the transcript in place of "Formatting", until one works.
+    private(set) var writingNeedsKey: String?
     /// What's waiting is a speech model that didn't come: worth a Try again.
     private(set) var modelsStuck = false
 
@@ -50,7 +56,11 @@ final class Pipeline {
     // MARK: - From the watch
 
     func started(_ id: String, at startedAt: Date) {
-        store.update(id, startedAt: startedAt) { $0.heardAt = .now }
+        store.update(id, startedAt: startedAt) {
+            stampMode(&$0)
+            $0.heardAt = .now
+        }
+        nameFromCalendar(id)
         LiveActivities.shared.sync()
         changed()
         warmUp()
@@ -58,11 +68,35 @@ final class Pipeline {
         PlaceTracker.shared.recordingStarted()
     }
 
+    private func stampMode(_ r: inout LocalRecording) {
+        r.settleMode(recordOnly: AppConfig.shared.isRecordOnly)
+    }
+
+    /// The name of the calendar event a recording is being made in, or
+    /// was made in, as its title (Settings → Calendar). Asked when it
+    /// starts, for a name while it goes on, and again when it ends, with
+    /// its whole length to go by: a name given at the start is taken
+    /// back if the recording turned out not to belong to that event.
+    /// Never over a title you typed or one already written from the words.
+    private func nameFromCalendar(_ id: String) {
+        guard CalendarTitles.shared.isOn, let r = store.recordings[id], r.imported == nil, !r.titleByUser,
+              r.title == nil || r.titleFromCalendar == true else { return }
+        let name = CalendarTitles.shared.title(from: r.startedAt, to: r.endedAt)
+        guard name != r.title else { return }
+        store.update(id, startedAt: r.startedAt) {
+            $0.title = name
+            $0.titleFromCalendar = name == nil ? nil : true
+        }
+        PhoneLog.shared.note("calendar_title", "\(id) \(name == nil ? "none" : "named")")
+    }
+
     /// A recording has started: load Qwen3-ASR now, in the few seconds the
     /// watch's nudge gives, so the first part isn't held up by it, and keep
     /// it loaded while parts are still to come (`QwenEngine.hold`).
     private func warmUp() {
-        guard AppConfig.shared.usesQwen, !Cloud.isOn, SpeechPack.shared.state == .ready else { return }
+        // Nothing is heard with speech to text off: no model to load.
+        guard AppConfig.shared.usesQwen, !Cloud.hears, !AppConfig.shared.isRecordOnly,
+              SpeechPack.shared.state == .ready else { return }
         QwenEngine.shared.hold(true)
         let time = BackgroundTime(step: "warm up")
         Task {
@@ -78,9 +112,14 @@ final class Pipeline {
             return
         }
         store.update(id, startedAt: startedAt) { r in
+            stampMode(&r)
             r.heardAt = .now
             if r.segments[index] == nil {
-                r.segments[index] = LocalSegment(index: index, offset: offset, duration: duration)
+                var segment = LocalSegment(index: index, offset: offset, duration: duration)
+                // Record only: the part is done as soon as it's here, with
+                // no words to wait for.
+                if r.isRecordOnly { segment.phrases = [] }
+                r.segments[index] = segment
                 // A part that arrives after the rest was cleaned up (the
                 // watch was out of reach): clean up again with it.
                 if r.polishedAt != nil {
@@ -141,6 +180,7 @@ final class Pipeline {
             markedSection(id, startedAt: startedAt, start: start, end: min(endedAt.timeIntervalSince(startedAt), start + Self.sectionLimit))
         }
         store.update(id, startedAt: startedAt) { r in
+            stampMode(&r)
             r.endedAt = endedAt
             r.segmentCount = segmentCount
             r.heardAt = .now
@@ -149,6 +189,7 @@ final class Pipeline {
             let length = endedAt.timeIntervalSince(startedAt)
             r.places = r.places?.filter { $0.at <= length + 30 }
         }
+        nameFromCalendar(id)
         PlaceNames.shared.lookUp()
         LiveActivities.shared.end(id)
         Inbox.shared.syncHistory()
@@ -164,10 +205,11 @@ final class Pipeline {
     /// rather than once that time has run out. A recording that will fit
     /// gets just its "ready" notice.
     private func askToOpenIfTooMuch(_ id: String) {
+        // Audio only: nothing to hear, so nothing to open jotto for.
         guard UIApplication.shared.applicationState == .background, !keptRunning,
-              let r = store.recordings[id], let count = r.segmentCount else { return }
+              let r = store.recordings[id], !r.isRecordOnly, let count = r.segmentCount else { return }
         let toHear = count - r.segments.values.filter { $0.phrases != nil || $0.failed != nil }.count
-        let coldModel = AppConfig.shared.usesQwen && !Cloud.isOn && !QwenEngine.shared.isLoaded
+        let coldModel = AppConfig.shared.usesQwen && !Cloud.hears && !QwenEngine.shared.isLoaded
         guard toHear >= 3 || (coldModel && toHear > 0) else { return }
         PhoneLog.shared.note("too_much", "\(id) parts=\(toHear) cold=\(coldModel)")
         Notifier.shared.askToOpen(id)
@@ -195,8 +237,14 @@ final class Pipeline {
     func redo(_ id: String, language: String? = nil) {
         guard let r = store.recordings[id], r.imported == nil else { return }
         if let language, language != LocalRecording.mixed, !SpeechModels.shared.isInstalled(language) { prepared = false }
+        // With transcription off the speech model wasn't got ready: it is now.
+        if AppConfig.shared.isRecordOnly { prepared = false }
         store.update(id, startedAt: r.startedAt) { r in
             for i in r.segments.keys { r.segments[i]?.phrases = nil; r.segments[i]?.failed = nil }
+            // Audio only until now: the audio is all it has until this
+            // gives it text, so it isn't cleared out meanwhile (`polish`).
+            if r.isRecordOnly { r.keepsAudio = true }
+            r.recordOnly = false
             r.locale = language
             r.clean = [:]
             r.tidy = nil
@@ -204,7 +252,11 @@ final class Pipeline {
             r.polishedAt = nil
             r.describedAt = nil
             r.notifiedAt = .now
-            if !r.titleByUser { r.title = nil; r.summary = nil; r.titleSuggestions = [] }
+            if !r.titleByUser {
+                if r.titleFromCalendar != true { r.title = nil }
+                r.summary = nil
+                r.titleSuggestions = []
+            }
         }
         describeFailed.remove(id)
         tidyFailed.remove(id)
@@ -229,8 +281,11 @@ final class Pipeline {
                 tidyFailed = []
                 transcriberNotReady = false
                 deferred = []
-                await prepareIfNeeded()
+                // Before getting the model ready: with speech to text
+                // off that is skipped unless there is a part to hear, and
+                // the parts tried again here are such parts.
                 retryFailedOnce()
+                await prepareIfNeeded()
                 await redoSlowedRecordings()
                 refreshLayouts()
                 closeAbandoned()
@@ -254,7 +309,7 @@ final class Pipeline {
             awake?.end()
             awake = nil
             PlaceTracker.shared.update("idle")
-            QwenEngine.shared.hold(store.recordings.values.contains { $0.endedAt == nil && $0.imported == nil } || partsToHear > 0 || partsComing)
+            QwenEngine.shared.hold(store.recordings.values.contains { $0.endedAt == nil && $0.imported == nil && !$0.isRecordOnly } || partsToHear > 0 || partsComing)
             letGoOfModelIfIdle()
             // Waiting on a last part: look again once it's no longer expected.
             if partsComing { runAgain(at: Date.now.addingTimeInterval(Self.partsGrace + 1)) }
@@ -313,7 +368,8 @@ final class Pipeline {
     /// Not for one only waiting on parts still on the watch: opening jotto
     /// wouldn't bring them.
     private func askToOpenIfStuck(onlyUnheard: Bool) {
-        for r in store.recordings.values where r.isEnded && r.polishedAt == nil && r.notifiedAt == nil && r.imported == nil {
+        for r in store.recordings.values where r.isEnded && r.polishedAt == nil && r.notifiedAt == nil
+            && r.imported == nil && !r.isRecordOnly {
             let unheard = r.segments.values.contains { $0.phrases == nil && $0.failed == nil }
             if unheard || (!onlyUnheard && r.allTranscribed) { Notifier.shared.askToOpen(r.id) }
         }
@@ -348,13 +404,13 @@ final class Pipeline {
 
     /// Text Apple's model is still to format, for iOS's turn on power.
     private var hasFormatting: Bool {
-        !Cloud.isOn && Editor.isAvailable && store.recordings.values.contains { willTidy($0) }
+        !Cloud.writes && Editor.isAvailable && store.recordings.values.contains { willTidy($0) }
     }
 
     func scheduleCatchUp() {
         guard hasBackgroundWork else { return }
         let request = BGProcessingTaskRequest(identifier: Self.catchUpID)
-        request.requiresNetworkConnectivity = Cloud.isOn
+        request.requiresNetworkConnectivity = Cloud.hears || Cloud.writes
         // Only formatting left: when plugged in, where the model isn't
         // rate-limited (often overnight).
         request.requiresExternalPower = !hasPartsOrPolishing
@@ -492,7 +548,7 @@ final class Pipeline {
     /// batch of paragraphs a request didn't stretch it: in the test, one
     /// batch of six and it was spent.
     private var canFormatUnseen: Bool {
-        Cloud.isOn || (Editor.isAvailable && PlaceTracker.shared.isOnPower)
+        Cloud.writes || (Editor.isAvailable && PlaceTracker.shared.isOnPower)
     }
 
     /// Whether this recording's notice waits now: out of sight, kept
@@ -560,7 +616,7 @@ final class Pipeline {
         // Not when the speech model couldn't have heard it anyway (still
         // downloading), nor for one from days ago.
         guard UIApplication.shared.applicationState != .background, waiting == nil, !transcriberNotReady,
-              let r = store.recordings[id], r.onPhone != true, let ended = r.endedAt,
+              let r = store.recordings[id], !r.isRecordOnly, r.onPhone != true, let ended = r.endedAt,
               Date.now.timeIntervalSince(ended) > 120, Date.now.timeIntervalSince(ended) < 86_400 else { return }
         PlaceTracker.shared.recordingWaited(id)
     }
@@ -589,7 +645,7 @@ final class Pipeline {
         // A part or two with the model loaded takes seconds, which leaving
         // jotto gives anyway; asking would leave iOS's progress and tick
         // showing for nothing.
-        let coldModel = AppConfig.shared.usesQwen && !Cloud.isOn && !QwenEngine.shared.isLoaded
+        let coldModel = AppConfig.shared.usesQwen && !Cloud.hears && !QwenEngine.shared.isLoaded
         guard partsToHear >= 3 || coldModel else { return }
         finishAsked = true
         let id = "\(Self.finishPrefix).\(UUID().uuidString)"
@@ -658,8 +714,8 @@ final class Pipeline {
         let waiting = store.recordings.values.filter { r in r.segments.values.contains { $0.phrases == nil && $0.failed == nil } }
         let title = waiting.count == 1
             ? (waiting[0].title ?? Format.provisionalTitle(waiting[0].startedAt))
-            : "\(waiting.count) recordings"
-        return (title, "Transcribing · \(done) of \(Format.plural(total, "part"))")
+            : String(localized: "\(waiting.count) recordings")
+        return (title, String(localized: "Transcribing · \(done) of \(Format.plural(total, .part))"))
     }
 
     /// Recordings from the watch build that wrote slowed audio (see
@@ -668,7 +724,7 @@ final class Pipeline {
     private func redoSlowedRecordings() async {
         let key = "redidSlowedRecordings"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
-        for r in store.recordings.values where r.imported == nil {
+        for r in store.recordings.values where r.imported == nil && !r.isRecordOnly {
             var redo: [Int] = []
             for s in r.segments.values {
                 let url = AudioFiles.url(session: r.id, index: s.index)
@@ -686,7 +742,10 @@ final class Pipeline {
                 r.polishedAt = nil
                 r.describedAt = nil
                 r.notifiedAt = nil
-                if !r.titleByUser { r.title = nil; r.summary = nil }
+                if !r.titleByUser {
+                    if r.titleFromCalendar != true { r.title = nil }
+                    r.summary = nil
+                }
             }
         }
         UserDefaults.standard.set(true, forKey: key)
@@ -744,6 +803,13 @@ final class Pipeline {
     /// anything that was waiting for it.
     func languageChanged() {
         prepared = false
+        // A key or a service may have changed: ask again now, not after
+        // the pause a turned-down key was given.
+        if writingNeedsKey != nil {
+            writingNeedsKey = nil
+            modelNotBefore = nil
+            modelBackoff = 0
+        }
         run()
     }
 
@@ -752,24 +818,38 @@ final class Pipeline {
         guard !prepared, UIApplication.shared.applicationState == .active else { return }
         prepared = true
         await AppConfig.shared.fillLanguagesIfNeeded()
-        // Qwen3-ASR (or your own key's service) hears the language itself.
-        if AppConfig.shared.usesQwen || Cloud.isOn {
+        // Record only, and nothing from before it was picked still to
+        // hear: no speech model to get ready. (Parts of a recording that
+        // began while transcription was on are heard on this iPhone.)
+        // Not marked as done, so it is got ready once there is a part.
+        if AppConfig.shared.isRecordOnly, partsToHear == 0 {
             waiting = nil
+            waitingNeedsKey = false
+            modelsStuck = false
+            prepared = false
+            return
+        }
+        // Qwen3-ASR (or your own key's service) hears the language itself.
+        if AppConfig.shared.usesQwen || Cloud.hears {
+            waiting = nil
+            waitingNeedsKey = false
             return
         }
         let models = SpeechModels.shared
         let wanted = AppConfig.shared.languages
         await models.refresh()
-        if wanted.contains(where: { !models.isInstalled($0) }) { waiting = "Getting the speech model ready" }
+        if wanted.contains(where: { !models.isInstalled($0) }) { waiting = String(localized: "Getting the speech model ready") }
         await models.ensure(wanted)
         modelsStuck = wanted.contains(where: models.failed.contains)
-        waiting = modelsStuck ? "Couldn't get the speech model" : nil
+        waiting = modelsStuck ? String(localized: "Couldn't get the speech model") : nil
+        waitingNeedsKey = false
     }
 
     /// Try again, from the transcript: ask for the speech models afresh.
     func retryModels() {
         modelsStuck = false
         waiting = nil
+        waitingNeedsKey = false
         languageChanged()
     }
 
@@ -784,8 +864,8 @@ final class Pipeline {
 
     /// Whether the on-device model will tidy this recording's text.
     private func willTidy(_ r: LocalRecording) -> Bool {
-        r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
-            && (Editor.isAvailable || Cloud.isOn)
+        !r.isRecordOnly && r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
+            && (Editor.isAvailable || Cloud.writes)
     }
 
     /// Paragraphs tidied so far, for the transcript's status line.
@@ -804,7 +884,7 @@ final class Pipeline {
     private func nextStep() -> Step? {
         let all = store.recordings.values.sorted { $0.startedAt < $1.startedAt }
         // Oldest untranscribed segment first.
-        for r in all where !transcriberNotReady {
+        for r in all where !transcriberNotReady && !r.isRecordOnly {
             if let s = r.segments.values.filter({ $0.phrases == nil && $0.failed == nil && !deferred.contains("\(r.id)#\($0.index)") })
                 .min(by: { $0.index < $1.index }) {
                 return .transcribe(id: r.id, index: s.index)
@@ -820,11 +900,11 @@ final class Pipeline {
         // In front, not while the model asked for a pause; out of sight,
         // the one try for the notice goes regardless.
         let modelReady = modelNotBefore.map { $0 <= .now } ?? true
-        if Describer.isAvailable || Cloud.isOn {
+        if Describer.isAvailable || Cloud.writes {
             // The on-device model is rate-limited in the background; a service isn't.
-            let inFront = UIApplication.shared.applicationState != .background || Cloud.isOn
+            let inFront = UIApplication.shared.applicationState != .background || Cloud.writes
             for r in all where r.polishedAt != nil && r.describedAt == nil && !r.titleByUser
-                && !describeFailed.contains(r.id) && (inFront ? modelReady : r.notifiedAt == nil) {
+                && !r.isRecordOnly && !describeFailed.contains(r.id) && (inFront ? modelReady : r.notifiedAt == nil) {
                 return .describe(id: r.id)
             }
         }
@@ -834,7 +914,7 @@ final class Pipeline {
         // the model allows there in seven answers, and the title at the
         // stop was refused.
         guard modelReady else { return nil }
-        if UIApplication.shared.applicationState != .background || Cloud.isOn {
+        if UIApplication.shared.applicationState != .background || Cloud.writes {
             for r in all.reversed() where willTidy(r) && !tidyFailed.contains(r.id) {
                 return .tidy(id: r.id)
             }
@@ -889,7 +969,7 @@ final class Pipeline {
                 let fixed = await Task.detached(priority: .utility) { AudioRepair.fix(url, expected: expected) }.value
                 if fixed { PhoneLog.shared.note("audio_repaired", "\(id) segment \(index)") }
             }
-            if Cloud.isOn {
+            if Cloud.hears {
                 do {
                     let heard = try await Cloud.transcribe(url, duration: r.segments[index]?.duration ?? 120)
                     store.update(id, startedAt: r.startedAt) { rec in
@@ -897,11 +977,13 @@ final class Pipeline {
                         if rec.locale == nil, let language = heard.language, language.count <= 3 { rec.locale = language }
                     }
                     waiting = nil
+                    waitingNeedsKey = false
                     PhoneLog.shared.note("cloud_asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(heard.phrases.count)")
                 } catch let failure as Cloud.Failure where failure.isPassing {
                     // Offline, busy or a key problem: wait, and say why.
                     transcriberNotReady = true
                     waiting = failure.localizedDescription
+                    waitingNeedsKey = failure.needsTheKey
                     PhoneLog.shared.note("cloud_asr_waiting", failure.localizedDescription)
                 } catch {
                     store.update(id, startedAt: r.startedAt) { $0.segments[index]?.failed = error.localizedDescription }
@@ -917,6 +999,7 @@ final class Pipeline {
                         if rec.locale == nil, let language = heard.language { rec.locale = language }
                     }
                     waiting = nil
+                    waitingNeedsKey = false
                     PhoneLog.shared.note("qwen_asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(heard.phrases.count)")
                 } catch {
                     if deferInBackground("qwen", id: id, index: index, error) { return }
@@ -946,6 +1029,7 @@ final class Pipeline {
                 }
                 store.update(id, startedAt: r.startedAt) { $0.segments[index]?.phrases = phrases }
                 waiting = nil
+                waitingNeedsKey = false
                 PhoneLog.shared.note("asr_done", "segment \(index) \(String(format: "%.1f", Date.now.timeIntervalSince(began)))s phrases=\(phrases.count)")
             } catch OnDeviceTranscriber.Failure.notReady(let why) {
                 transcriberNotReady = true
@@ -960,7 +1044,27 @@ final class Pipeline {
             }
 
         case let .polish(id):
-            guard let r = store.recordings[id] else { return }
+            guard var r = store.recordings[id] else { return }
+            if r.keepsAudio == true {
+                store.update(id, startedAt: r.startedAt) { $0.settleTranscribedLater() }
+                guard let settled = store.recordings[id] else { return }
+                r = settled
+            }
+            if r.isRecordOnly {
+                // No words, no clean-up, no title from text: just the audio,
+                // ready as soon as it's all here. It goes by its time of
+                // day, as any recording does until it has a title, or by
+                // the calendar's name for that time (`CalendarTitles`).
+                store.update(id, startedAt: r.startedAt) {
+                    $0.clean = [:]
+                    $0.polishedAt = .now
+                    $0.tidiedAt = .now
+                    $0.describedAt = .now
+                }
+                PhoneLog.shared.note("record_only_done", id)
+                notifyUnlessFormatting(id)
+                break
+            }
             var clean: [String: String] = [:]
             for b in LocalStore.blocks(r) where !b.backchannel {
                 clean[b.text] = Cleanup.clean(b.text)
@@ -976,7 +1080,7 @@ final class Pipeline {
             // can follow in jotto; the notice can't wait): the notice goes now.
             let short = UIApplication.shared.applicationState == .background && !keptRunning
                 && UIApplication.shared.backgroundTimeRemaining < 20
-            if !(Describer.isAvailable || Cloud.isOn) || r.titleByUser || short {
+            if !(Describer.isAvailable || Cloud.writes) || r.titleByUser || short {
                 notifyUnlessFormatting(id)
             }
 
@@ -995,7 +1099,7 @@ final class Pipeline {
             if Sentences.units(said) <= 10 {
                 let title = said.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
                 store.update(id, startedAt: r.startedAt) {
-                    if !$0.titleByUser, !title.isEmpty { $0.title = title }
+                    if !$0.titleByUser, $0.titleFromCalendar != true, !title.isEmpty { $0.title = title }
                     $0.describedAt = .now
                 }
                 notifyUnlessFormatting(id)
@@ -1006,14 +1110,21 @@ final class Pipeline {
             changed()
             defer { describingNow = nil }
             do {
-                let d = Cloud.isOn ? try await Cloud.describe(paragraphs) : try await Describer.describe(paragraphs).plain
+                let d = Cloud.writes ? try await Cloud.describe(paragraphs) : try await Describer.describe(paragraphs).plain
                 store.update(id, startedAt: r.startedAt) {
-                    if !$0.titleByUser { $0.title = d.title }
-                    $0.titleSuggestions = d.suggestions
+                    // Named from the calendar: what the model would call
+                    // it is offered first among the suggestions instead.
+                    if $0.titleFromCalendar == true, !$0.titleByUser {
+                        $0.titleSuggestions = ([d.title] + d.suggestions).filter { !$0.isEmpty }
+                    } else {
+                        if !$0.titleByUser { $0.title = d.title }
+                        $0.titleSuggestions = d.suggestions
+                    }
                     $0.summary = d.summary
                     $0.describedAt = .now
                 }
                 modelBackoff = 0
+                writingNeedsKey = nil
                 tidyRun += 1
                 notifyUnlessFormatting(id)
             } catch {
@@ -1025,7 +1136,7 @@ final class Pipeline {
                 // time-of-day name, which can be renamed. Either way the
                 // notice goes now, without a title (or, while formatting
                 // holds it, when that's done, by when a retry may have one).
-                let verdict = Cloud.isOn ? ((error as? Cloud.Failure)?.isPassing == true ? true : nil) : Describer.isPassing(error)
+                let verdict = Cloud.writes ? ((error as? Cloud.Failure)?.isPassing == true ? true : nil) : Describer.isPassing(error)
                 let passing = verdict == true
                 let tries = (r.describeTries ?? 0) + (passing ? 0 : 1)
                 let giveUp = verdict == false || (!passing && tries >= 3)
@@ -1080,7 +1191,7 @@ final class Pipeline {
         var pending = blocks.map(\.text).filter { store.recordings[id]?.tidy?[$0] == nil }
         while !pending.isEmpty {
             guard let now = store.recordings[id], now.tidiedAt == nil, now.polishedAt != nil,
-                  UIApplication.shared.applicationState != .background || Cloud.isOn || noticeWaits(now)
+                  UIApplication.shared.applicationState != .background || Cloud.writes || noticeWaits(now)
                     || (catchingUp && canFormatUnseen)
             else { return }
             guard let outcome = await tidyParagraph(id, pending.removeFirst()) else { return }
@@ -1100,6 +1211,7 @@ final class Pipeline {
     /// from a quarter of a minute up to two as it keeps saying so, then
     /// carry on by themselves rather than at the next launch.
     private func modelBusy(_ what: String, _ id: String, _ error: Error) {
+        if let failure = error as? Cloud.Failure, failure.needsTheKey { writingNeedsKey = failure.localizedDescription }
         modelBackoff = min(120, max(15, modelBackoff * 2))
         let until = Date.now.addingTimeInterval(modelBackoff)
         modelNotBefore = until
@@ -1123,6 +1235,7 @@ final class Pipeline {
             // A short one never reaches the model.
             if Sentences.units(rough) >= 4 {
                 modelBackoff = 0
+                writingNeedsKey = nil
                 tidyRun += 1
             }
             changed()
@@ -1264,4 +1377,3 @@ private final class CatchUpTurn: @unchecked Sendable {
         PhoneLog.shared.note("bg_processing_done", success ? "all done" : "more to do")
     }
 }
-

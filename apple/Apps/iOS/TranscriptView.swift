@@ -185,7 +185,7 @@ struct TranscriptView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { Task { await delete() } }
         } message: {
-            Text(DeleteCopy.message(detail.map { title($0) } ?? "This recording"))
+            Text(DeleteCopy.message(detail.map { title($0) } ?? String(localized: "This recording")))
         }
         .task(id: polls) { await poll() }
         .sheet(isPresented: $pickingLanguages) { LanguageView() }
@@ -234,22 +234,27 @@ struct TranscriptView: View {
 
     private var browsingBar: some View {
         HStack(spacing: 10) {
-            CircleIconButton(glyph: .back, label: "Back") { dismiss() }
+            CircleIconButton(glyph: .back, label: String(localized: "Back")) { dismiss() }
             Spacer()
             Menu {
                 Button { renameRequests += 1 } label: { Label { Text("Rename") } icon: { Glyph.pen.image() } }
                 if detail != nil, LocalStore.shared.recordings[id].map(Trimmer.canTrim) == true {
                     Button("Trim", systemImage: "scissors") { trimming = true }
                 }
-                if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported, Cloud.isOn || AppConfig.shared.usesQwen {
+                // A recording kept as audio only can be transcribed after
+                // all, whatever Processing says now: with it off, on this iPhone.
+                let again = detail?.isRecordOnly == true ? String(localized: "Transcribe") : String(localized: "Transcribe again")
+                let glyph = detail?.isRecordOnly == true ? "text.quote" : "arrow.clockwise"
+                if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported,
+                   Cloud.hears || AppConfig.shared.usesQwen {
                     // Your own key's service, or Qwen3-ASR, hears the language itself.
-                    Button("Transcribe again", systemImage: "arrow.clockwise") {
+                    Button(again, systemImage: glyph) {
                         Pipeline.shared.redo(id)
                         polls += 1
                     }
                 } else if detail?.status == "ready", detail?.segments.contains(where: \.hasAudio) == true, !isImported {
                     // Pick the language right here; no trip to Settings.
-                    Menu("Transcribe again", systemImage: "arrow.clockwise") {
+                    Menu(again, systemImage: glyph) {
                         ForEach(AppConfig.shared.languages, id: \.self) { language in
                             Button {
                                 Pipeline.shared.redo(id, language: language)
@@ -267,7 +272,8 @@ struct TranscriptView: View {
                                 Pipeline.shared.redo(id, language: LocalRecording.mixed)
                                 polls += 1
                             } label: {
-                                let title = "Mixed: " + AppConfig.shared.languages.map(LanguageView.shortName).joined(separator: " + ")
+                                let languages = AppConfig.shared.languages.map(LanguageView.shortName).joined(separator: " + ")
+                                let title = String(localized: "Mixed: \(languages)")
                                 if detail?.language == LocalRecording.mixed {
                                     Label(title, systemImage: "checkmark")
                                 } else {
@@ -286,7 +292,7 @@ struct TranscriptView: View {
             .accessibilityLabel("More")
             // The same circle as Back and More: the player's play button is
             // this screen's one inverted control.
-            CircleIconButton(glyph: .sendFilled, label: "Send") { sharing = true }
+            CircleIconButton(glyph: .sendFilled, label: String(localized: "Send")) { sharing = true }
                 .disabled(detail == nil)
         }
         .padding(.horizontal, 20)
@@ -313,7 +319,10 @@ struct TranscriptView: View {
                     Button { titleFocused = true } label: {
                         HStack(spacing: 6) {
                             GlyphView(glyph: .pen, color: .jText3).frame(width: 14, height: 14)
-                            Text(detail.title == nil ? "jotto names it once there is enough to go on" : "Title by jotto · tap to rename")
+                            Text(detail.title == nil
+                                 ? (detail.isRecordOnly ? String(localized: "Tap to rename") : String(localized: "jotto names it once there is enough to go on"))
+                                 : detail.titleFromCalendar == true ? String(localized: "From your calendar · tap to rename")
+                                 : String(localized: "Title by jotto · tap to rename"))
                         }
                         .font(.metaSmall)
                         .foregroundStyle(Color.jText3)
@@ -340,7 +349,9 @@ struct TranscriptView: View {
     /// The view switch and what's still happening, pinned while the text scrolls.
     private func pinnedHeader(_ detail: SessionDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            viewSwitch(detail)
+            if !detail.isRecordOnly {
+                viewSwitch(detail)
+            }
             status(detail)
         }
         .padding(.horizontal, 20)
@@ -389,7 +400,7 @@ struct TranscriptView: View {
             }
             // Clear of the date and place above, which read as one block.
             .padding(.top, 14)
-            .accessibilityHint(renaming ? "" : "Rename")
+            .accessibilityHint(renaming ? "" : String(localized: "Rename"))
     }
 
     @ViewBuilder
@@ -435,7 +446,8 @@ struct TranscriptView: View {
     // MARK: - Moving between tabs
 
     private func tabs(_ detail: SessionDetail) -> [Tab] {
-        (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
+        if detail.isRecordOnly { return [.clean] }
+        return (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
     }
 
     /// The pages sit side by side, a screen apart, and slide together:
@@ -550,17 +562,21 @@ struct TranscriptView: View {
         let marked = detail.highlights?.count ?? 0
         return VStack(spacing: 0) {
             HStack(spacing: 20) {
-                tabButton("Formatted", selected: tab == .clean) { go(to: .clean) }
-                tabButton("Original", selected: tab == .original) { go(to: .original) }
+                tabButton(String(localized: "Formatted"), selected: tab == .clean) { go(to: .clean) }
+                tabButton(String(localized: "Original"), selected: tab == .original) { go(to: .original) }
                 if marked > 0 {
-                    tabButton("Highlights", count: marked, selected: tab == .highlights) { go(to: .highlights) }
+                    tabButton(String(localized: "Highlights"), count: marked, selected: tab == .highlights) { go(to: .highlights) }
                 }
                 Spacer(minLength: 8)
                 if fillers > 0 {
                     // Only when it fits on one line beside the tabs.
                     ViewThatFits(in: .horizontal) {
-                        Text("\(fillers) \(fillers == 1 ? "filler" : "fillers") gone").lineLimit(1)
-                        Text("−\(fillers) \(fillers == 1 ? "filler" : "fillers")").lineLimit(1)
+                        Text(fillers == 1
+                             ? String(localized: "\(fillers) filler gone")
+                             : String(localized: "\(fillers) fillers gone")).lineLimit(1)
+                        Text(fillers == 1
+                             ? String(localized: "−\(fillers) filler")
+                             : String(localized: "−\(fillers) fillers")).lineLimit(1)
                         Color.clear.frame(width: 0, height: 0)
                     }
                     .font(.metaSmall)
@@ -601,29 +617,43 @@ struct TranscriptView: View {
         let failed = detail.segments.filter { $0.status == "failed" }.count
         let tidying = detail.status == "ready" ? detail.tidying : nil
         let working = detail.status == "processing" || tidying != nil
-        let note: String? = if let tidying {
-            "Formatting · \(tidying.done) of \(tidying.total)"
+        // A key or address that doesn't work: nothing is running, and no
+        // amount of waiting changes it. Said as something to fix, not as
+        // work in hand.
+        // The same for the service that tidies: the transcript is all
+        // here, and its key is what stands between it and being tidied.
+        let writingKey = tidying != nil ? Pipeline.shared.writingNeedsKey : nil
+        let needsKey = (detail.status == "processing" && Pipeline.shared.waitingNeedsKey) || writingKey != nil
+        let note: String? = if let writingKey {
+            writingKey
+        } else if let tidying {
+            String(localized: "Formatting · \(tidying.done) of \(tidying.total)")
         } else { switch detail.status {
-        case "recording": "Still recording. Text arrives about a minute behind"
+        case "recording":
+            detail.isRecordOnly
+                ? String(localized: "Still recording. Audio is saved when you stop")
+                : String(localized: "Still recording. Text arrives about a minute behind")
         case "processing":
-            if let waiting = Pipeline.shared.waiting, heard < (detail.segmentCount ?? 1) {
+            if detail.isRecordOnly {
+                String(localized: "Saving the audio")
+            } else if let waiting = Pipeline.shared.waiting, heard < (detail.segmentCount ?? 1) {
                 waiting
             } else if let total = detail.segmentCount, total > 0 {
-                heard >= total ? "Cleaning up" : "Transcribing · \(heard) of \(total) parts"
-            } else { "Transcribing" }
+                heard >= total ? String(localized: "Cleaning up") : String(localized: "Transcribing · \(heard) of \(total) parts")
+            } else { String(localized: "Transcribing") }
         default:
             if failed > 0 {
-                "\(Format.plural(failed, "part")) couldn't be transcribed"
+                String(localized: "\(Format.plural(failed, .part)) couldn't be transcribed")
             } else if (detail.missingSegments ?? 0) > 0 {
-                "\(Format.plural(detail.missingSegments ?? 0, "part")) never reached your iPhone, so there are gaps"
+                String(localized: "\(Format.plural(detail.missingSegments ?? 0, .part)) never reached your iPhone, so there are gaps")
             } else { nil }
         } }
         if let note {
             HStack(spacing: 8) {
-                if working { ProcessingRing(size: 12) }
+                if working, !needsKey { ProcessingRing(size: 12) }
                 Text(note)
                     .font(.metaSmall)
-                    .foregroundStyle(Color.jText3)
+                    .foregroundStyle(needsKey ? Color.jLive : Color.jText3)
                     .contentTransition(.numericText())
                 if detail.status == "processing", Pipeline.shared.modelsStuck, Pipeline.shared.waiting != nil {
                     Button("Try again") { Pipeline.shared.retryModels() }
@@ -721,13 +751,15 @@ struct TranscriptView: View {
 
     @ViewBuilder
     private func page(_ detail: SessionDetail, _ t: Tab) -> some View {
-        if detail.blocks.isEmpty {
+        if detail.isRecordOnly {
+            noTranscript(detail)
+        } else if detail.blocks.isEmpty {
             if detail.status == "ready" {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Nothing to write down")
                         .font(.rowTitle)
                         .foregroundStyle(Color.jText)
-                    Text("jotto couldn't make out any words. If people spoke another language, change it in Settings → Language.")
+                    Text("jotto couldn't make out any words. If people spoke another language, change it in Settings → Processing → Languages.")
                         .font(.summary)
                         .foregroundStyle(Color.jText2)
                         .lineSpacing(3)
@@ -772,6 +804,30 @@ struct TranscriptView: View {
             }
             .animation(.easeOut(duration: 0.25), value: Self.textComing(detail))
         }
+    }
+
+    /// A recording kept as audio only: no words to show, just the player
+    /// and the way to send the file.
+    private func noTranscript(_ detail: SessionDetail) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("No transcript")
+                .font(.rowTitle)
+                .foregroundStyle(Color.jText)
+            Text(noTranscriptMessage(detail))
+                .font(.summary)
+                .foregroundStyle(Color.jText2)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func noTranscriptMessage(_ detail: SessionDetail) -> String {
+        if detail.status == "ready" {
+            return String(localized: "This recording was saved as audio only. Play it below, send the audio file, or choose Transcribe from the \u{22EF} menu to get its text after all.")
+        }
+        if detail.status == "recording" { return String(localized: "Recording audio only. It is saved when you stop.") }
+        return String(localized: "Saving the audio.")
     }
 
     /// Where the text still to come starts, while some of it is in: the
@@ -868,8 +924,8 @@ struct TranscriptView: View {
             HStack(spacing: 8) {
                 HighlightChip(highlight: h)
                 Text(h.isSection
-                     ? "Section · \(Format.length(h.end - h.start))"
-                     : "Moment · \(Format.clock(h.start)) – \(Format.clock(h.end))")
+                     ? String(localized: "Section · \(Format.length(h.end - h.start))")
+                     : String(localized: "Moment · \(Format.clock(h.start)) – \(Format.clock(h.end))"))
                     .font(.metaSmall)
                     .foregroundStyle(Color.jText3)
             }
@@ -1039,7 +1095,7 @@ struct TranscriptView: View {
         if let end = detail.endedAt { parts.append(Format.length(end.timeIntervalSince(detail.startedAt))) }
         if let language = detail.language { parts.append(LanguageView.shortName(language)) }
         let speakers = Set(detail.blocks.compactMap(\.speaker)).count
-        if speakers > 1 { parts.append(Format.plural(speakers, "speaker")) }
+        if speakers > 1 { parts.append(Format.plural(speakers, .speaker)) }
         return parts.joined(separator: " · ")
     }
 
@@ -1152,8 +1208,8 @@ struct HighlightChip: View {
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(highlight.isSection
-                            ? "Section from \(Format.clock(highlight.start)) to \(Format.clock(highlight.end))"
-                            : "Moment at \(Format.clock(highlight.at))")
+                            ? String(localized: "Section from \(Format.clock(highlight.start)) to \(Format.clock(highlight.end))")
+                            : String(localized: "Moment at \(Format.clock(highlight.at))"))
     }
 }
 
@@ -1179,7 +1235,7 @@ struct PlayerBar: View {
             .buttonStyle(.plain)
             .disabled(player.availability != .ready)
             .opacity(player.availability == .ready ? 1 : 0.4)
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(player.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
 
             switch player.availability {
             case .ready:
@@ -1204,7 +1260,7 @@ struct PlayerBar: View {
                 }
                 .sensoryFeedback(.selection, trigger: player.rate)
             case .loading:
-                Text(hasAudio ? "Loading audio" : "No audio yet")
+                Text(hasAudio ? String(localized: "Loading audio") : String(localized: "No audio yet"))
                     .font(.metaSmall).foregroundStyle(Color.jText3)
                 Spacer()
             case let .unavailable(reason):

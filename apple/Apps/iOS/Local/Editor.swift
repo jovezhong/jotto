@@ -107,7 +107,7 @@ enum Editor {
         let instructions = instructions(for: .of(rough))
         let prompt = "<transcript>\n\(rough)\n</transcript>"
         let reply: String
-        if await Cloud.isOn {
+        if await Cloud.writes {
             reply = try await Cloud.chat(system: instructions, user: prompt)
         } else {
             // Greedy: the same paragraph comes back the same way each time,

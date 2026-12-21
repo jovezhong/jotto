@@ -19,6 +19,10 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     var tidiedAt: Date?
     var title: String?
     var titleByUser = false
+    /// The title is the name of the calendar event it was made in
+    /// (Settings → Calendar), not one written from the words: a title
+    /// jotto writes later is kept as a suggestion instead of replacing it.
+    var titleFromCalendar: Bool?
     var titleSuggestions: [String] = []
     var summary: String?
     /// Highlights, as seconds from the start.
@@ -59,6 +63,13 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     /// Saved from part of another recording (Trim → Save as New): when
     /// that one started, so the timeline can say where this came from.
     var trimmedFrom: Date?
+    /// Recorded with transcription off (Settings → Processing → Record
+    /// only): the audio is kept, with no transcript or title from text.
+    /// Optional so recordings saved earlier still load.
+    var recordOnly: Bool?
+    /// Was audio only, and is being transcribed on its own (⋯ →
+    /// Transcribe): its audio is kept until that has given it text.
+    var keepsAudio: Bool?
 
     struct MarkedSection: Codable, Hashable {
         let start: Double
@@ -66,6 +77,42 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     }
 
     var isEnded: Bool { endedAt != nil }
+    var isRecordOnly: Bool { recordOnly == true }
+
+    /// Whether it keeps its audio only is settled once, by what
+    /// Processing says the first time this iPhone hears of it: at its
+    /// start, or with its first part or its stop when those come first
+    /// (the watch was out of reach). Changing the setting later doesn't
+    /// reach back into a recording already under way.
+    mutating func settleMode(recordOnly now: Bool) {
+        guard recordOnly == nil, segments.isEmpty, imported == nil else { return }
+        recordOnly = now
+    }
+
+    /// All of its audio is on this iPhone: it has ended, and every part
+    /// is here or known never to be coming (lost on the watch).
+    var audioIsAllHere: Bool {
+        endedAt != nil && (segmentCount.map { segments.count + missing >= $0 } ?? true)
+    }
+
+    /// Transcribed on its own after being audio only, and now all heard.
+    /// With text, it is an ordinary recording from here. With none and
+    /// nothing failed (nobody spoke), it is audio only again, as it was.
+    /// With none because parts failed, it stays as it is, audio kept, for
+    /// "Try again".
+    mutating func settleTranscribedLater() {
+        guard keepsAudio == true else { return }
+        let heard = segments.values.contains { !($0.phrases ?? []).isEmpty }
+        let failed = segments.values.contains { $0.failed != nil }
+        if heard {
+            keepsAudio = nil
+        } else if !failed {
+            keepsAudio = nil
+            recordOnly = true
+            locale = nil
+            for i in segments.keys { segments[i]?.phrases = [] }
+        }
+    }
 
     var highlights: [Highlight] {
         (marks.map(Highlight.moment(at:)) + (sections ?? []).map { Highlight.section(from: $0.start, to: $0.end) })

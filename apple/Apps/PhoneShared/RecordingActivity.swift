@@ -13,6 +13,8 @@ struct RecordingActivity: ActivityAttributes {
         var sectionOpen = false
         /// The latest line heard, for the expanded island only.
         var lastLine: String?
+        /// Kept as audio only (speech to text off): no text is on its way.
+        var audioOnly: Bool?
 
         var marks: Int { moments + sections }
     }

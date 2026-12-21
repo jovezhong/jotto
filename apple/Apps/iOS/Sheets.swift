@@ -14,22 +14,30 @@ struct SendPanel: View {
 
     init(detail: SessionDetail, title: String) {
         items = [(detail, title)]
+        // No transcript to send: the audio is the thing to share.
+        _withAudio = State(initialValue: detail.isRecordOnly && !detail.segments.isEmpty)
     }
 
     init(day: Date, items: [(detail: SessionDetail, title: String)]) {
         self.day = day
         self.items = items
+        _withAudio = State(initialValue: false)
     }
 
     private var detail: SessionDetail { items[0].detail }
     private var title: String { items[0].title }
+
+    /// A recording kept as audio alone has no words to lay out, so there's
+    /// no template to pick and no format to name: the audio is the thing to
+    /// send, and the only thing.
+    private var audioOnly: Bool { day == nil && detail.isRecordOnly && detail.blocks.isEmpty }
     private var highlightCount: Int { items.reduce(0) { $0 + ($1.detail.highlights?.count ?? 0) } }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.closeDrawer) private var closeDrawer
     private var templates: SendTemplates { .shared }
     @State private var selectedID = SendTemplates.shared.preferred.id
-    @State private var withAudio = false
+    @State private var withAudio: Bool
     @State private var marksHighlights = true
     @State private var audioFile: URL?
     /// The place the file carries, so turning Add the place on or off makes it again.
@@ -48,7 +56,7 @@ struct SendPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(day == nil ? "Send" : "Send the day")
+                    Text(day == nil ? String(localized: "Send") : String(localized: "Send the day"))
                         .font(.sheetTitle)
                         .tracking(-0.48)
                         .foregroundStyle(Color.jText)
@@ -59,44 +67,56 @@ struct SendPanel: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                CircleIconButton(glyph: .close, label: "Close", fill: .jSheetFill) {
+                CircleIconButton(glyph: .close, label: String(localized: "Close"), fill: .jSheetFill) {
                     if let closeDrawer { closeDrawer() } else { dismiss() }
                 }
             }
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(templates.all) { row($0) }
-                    Button {
-                        editing = SendTemplate(name: "", instruction: "", content: .clean, format: .markdown)
-                    } label: {
-                        HStack(spacing: 12) {
-                            GlyphView(glyph: .plus).frame(width: 16, height: 16).frame(width: 22)
-                            Text("New template").font(.reading).foregroundStyle(Color.jText)
-                            Spacer()
+            if audioOnly {
+                // Nothing to lay out, so nothing to pick: no templates, and
+                // no formats to choose between.
+                Text("This recording has no transcript. Its audio is sent on its own.")
+                    .font(.meta)
+                    .foregroundStyle(Color.jText3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(templates.all) { row($0) }
+                        Button {
+                            editing = SendTemplate(name: "", instruction: "", content: .clean, format: .markdown)
+                        } label: {
+                            HStack(spacing: 12) {
+                                GlyphView(glyph: .plus).frame(width: 16, height: 16).frame(width: 22)
+                                Text("New template").font(.reading).foregroundStyle(Color.jText)
+                                Spacer()
+                            }
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 20)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 }
-                .padding(.horizontal, 20)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+                // As tall as the list, so the drawer fits it; scrolls past that.
+                .frame(maxHeight: listHeight > 0 ? listHeight : nil)
+                .scrollBounceBehavior(.basedOnSize)
+                // Edge to edge, so the scroll bar runs down the drawer's edge
+                // instead of over the rows' formats.
+                .padding(.horizontal, -20)
+                .padding(.top, 8)
             }
-            // As tall as the list, so the drawer fits it; scrolls past that.
-            .frame(maxHeight: listHeight > 0 ? listHeight : nil)
-            .scrollBounceBehavior(.basedOnSize)
-            // Edge to edge, so the scroll bar runs down the drawer's edge
-            // instead of over the rows' formats.
-            .padding(.horizontal, -20)
-            .padding(.top, 8)
 
-            if highlightCount > 0, template.content != .highlights {
+            if !audioOnly, highlightCount > 0, template.content != .highlights {
                 Rectangle().fill(Color.jSheetHairline).frame(height: 1)
                 Toggle(isOn: $marksHighlights) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Mark the highlights").font(.rowTitle).foregroundStyle(Color.jText)
-                        Text("\(Format.plural(highlightCount, "highlight")), quoted with ★ or [ ] and the time")
+                        Text("\(Format.plural(highlightCount, .highlight)), quoted with ★ or [ ] and the time")
                             .font(.metaSmall).foregroundStyle(Color.jText3)
                     }
                 }
@@ -105,17 +125,29 @@ struct SendPanel: View {
             }
 
             if day == nil, !detail.segments.isEmpty {
-                Rectangle().fill(Color.jSheetHairline).frame(height: 1)
-                Toggle(isOn: $withAudio) {
+                if audioOnly {
+                    // The audio always goes: there's nothing else to send.
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Attach the audio").font(.rowTitle).foregroundStyle(Color.jText)
+                        Text("The audio").font(.rowTitle).foregroundStyle(Color.jText)
                         Text(audioDetail).font(.metaSmall).foregroundStyle(Color.jText3)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+                } else {
+                    Rectangle().fill(Color.jSheetHairline).frame(height: 1)
+                    Toggle(isOn: $withAudio) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Attach the audio").font(.rowTitle).foregroundStyle(Color.jText)
+                            Text(audioDetail).font(.metaSmall).foregroundStyle(Color.jText3)
+                        }
+                    }
+                    .toggleStyle(JottoToggleStyle())
+                    .padding(.vertical, 12)
                 }
-                .toggleStyle(JottoToggleStyle())
-                .padding(.vertical, 12)
             }
 
+            // Audio only too: the place goes in the file itself, and that
+            // is as much the sender's to decide as it is beside a transcript.
             if let placeDetail {
                 Rectangle().fill(Color.jSheetHairline).frame(height: 1)
                 Toggle(isOn: placeBinding) {
@@ -129,19 +161,21 @@ struct SendPanel: View {
             }
 
             HStack(spacing: 10) {
-                Button {
-                    UIPasteboard.general.string = markdown
-                    templates.recordUse(template.id)
-                    copied = true
-                } label: {
-                    Text(copied ? "Copied" : "Copy")
-                        .font(.label)
-                        .foregroundStyle(Color.jText)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.jSheetFill, in: Capsule())
+                if !audioOnly {
+                    Button {
+                        UIPasteboard.general.string = markdown
+                        templates.recordUse(template.id)
+                        copied = true
+                    } label: {
+                        Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
+                            .font(.label)
+                            .foregroundStyle(Color.jText)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(Color.jSheetFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 140)
                 }
-                .buttonStyle(.plain)
-                .frame(width: 140)
 
                 Button {
                     templates.recordUse(template.id)
@@ -149,7 +183,7 @@ struct SendPanel: View {
                 } label: {
                     HStack(spacing: 8) {
                         GlyphView(glyph: .sendFilled, color: .jBg).frame(width: 18, height: 18)
-                        Text(exporting ? "Preparing audio" : "Send…")
+                        Text(exporting ? String(localized: "Preparing audio") : String(localized: "Send…"))
                     }
                     .font(.label)
                     .foregroundStyle(Color.jBg)
@@ -157,7 +191,9 @@ struct SendPanel: View {
                     .background(Color.jText, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(exporting)
+                // Audio only, and the file couldn't be made: nothing to send.
+                .disabled(exporting || (audioOnly && audioFile == nil))
+                .opacity(audioOnly && !exporting && audioFile == nil ? 0.4 : 1)
             }
             .padding(.top, 8)
         }
@@ -183,7 +219,7 @@ struct SendPanel: View {
     private var subtitle: String {
         if let day {
             let total = items.compactMap { i in i.detail.endedAt.map { $0.timeIntervalSince(i.detail.startedAt) } }.reduce(0, +)
-            return [day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), Format.plural(items.count, "recording"),
+            return [day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), Format.plural(items.count, .recording),
                     total > 0 ? Format.length(total) : nil].compactMap { $0 }.joined(separator: " · ")
         }
         let length = detail.endedAt.map { Format.length($0.timeIntervalSince(detail.startedAt)) }
@@ -201,7 +237,7 @@ struct SendPanel: View {
     /// template asks for, cut to one line.
     private func row(_ t: SendTemplate) -> some View {
         let on = t.id == selectedID
-        let instruction = t.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        let instruction = t.displayInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
         return Button { select(t.id) } label: {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
@@ -216,14 +252,14 @@ struct SendPanel: View {
                 .scaleEffect(on ? 1 : 0.92)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(t.name)
+                        Text(t.displayName)
                             .font(.reading)
                             .foregroundStyle(Color.jText)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Text(t.summary).font(.metaSmall).foregroundStyle(Color.jText3)
                     }
-                    Text(instruction.isEmpty ? "No instruction" : instruction.replacingOccurrences(of: "\n", with: " "))
+                    Text(instruction.isEmpty ? String(localized: "No instruction") : instruction.replacingOccurrences(of: "\n", with: " "))
                         .font(.metaSmall)
                         .foregroundStyle(Color.jText3)
                         .lineLimit(1)
@@ -251,17 +287,22 @@ struct SendPanel: View {
     private var placeDetail: String? {
         let named = items.compactMap { Places.route($0.detail.places) }
         guard let first = named.first else { return nil }
-        if day != nil { return "Where each one was said, over its text" }
-        return withAudio ? "\(first.start), in the text and the audio" : "\(first.start), at the top of the text"
+        if day != nil { return String(localized: "Where each one was said, over its text") }
+        return withAudio ? String(localized: "\(first.start), in the text and the audio") : String(localized: "\(first.start), at the top of the text")
     }
 
     private var audioDetail: String {
-        if exporting { return "Preparing the file" }
+        if exporting { return String(localized: "Preparing the file") }
         let length = detail.endedAt.map { Format.length($0.timeIntervalSince(detail.startedAt)) }
-        return [length, "as one m4a file"].compactMap { $0 }.joined(separator: ", ")
+        if let length { return String(localized: "\(length), as one m4a file") }
+        return String(localized: "as one m4a file")
     }
 
     private var shareItems: [Any] {
+        // Audio only: the file, with no text to go beside it.
+        if audioOnly {
+            return withAudio ? [audioFile].compactMap { $0 } : []
+        }
         let name = TranscriptEntity.fileName(
             title: day.map { $0.formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? title,
             date: day ?? detail.startedAt, markdown: template.format == .markdown)
@@ -285,32 +326,11 @@ struct SendPanel: View {
         audioFile = nil
         exporting = true
         defer { exporting = false }
-        let composition = AVMutableComposition()
-        guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
-        for segment in detail.segments.sorted(by: { $0.index < $1.index }) {
-            guard let url = try? await API.audio(session: detail.id, index: segment.index) else { continue }
-            let asset = AVURLAsset(url: url)
-            guard let source = try? await asset.loadTracks(withMediaType: .audio).first,
-                  let length = try? await asset.load(.duration) else { continue }
-            try? track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: source,
-                                       at: CMTime(seconds: segment.offset, preferredTimescale: 600))
-        }
-        guard composition.duration.seconds > 0,
-              let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A) else { return }
-        if let place {
-            let item = AVMutableMetadataItem()
-            item.identifier = .quickTimeMetadataLocationISO6709
-            item.value = Places.iso6709(place) as NSString
-            session.metadata = [item]
-        }
-        let safe = title.replacingOccurrences(of: "/", with: "-")
-        let out = URL.temporaryDirectory.appending(path: "\(safe).m4a")
-        try? FileManager.default.removeItem(at: out)
-        do {
-            try await session.export(to: out, as: .m4a)
+        let parts = detail.segments.map { (index: $0.index, offset: $0.offset) }
+        if let out = await AudioExport.file(session: detail.id, parts: parts, named: title, place: place) {
             audioFile = out
             audioPlace = place
-        } catch {
+        } else {
             withAudio = false
         }
     }

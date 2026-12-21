@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import CoreTransferable
+import UIKit
 import UniformTypeIdentifiers
 
 // jotto in the Shortcuts app. Recording: start, stop and mark, each
@@ -34,12 +35,12 @@ struct TemplateEntity: AppEntity {
 struct TemplateQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [UUID]) async throws -> [TemplateEntity] {
-        SendTemplates.shared.all.filter { identifiers.contains($0.id) }.map { TemplateEntity(id: $0.id, name: $0.name) }
+        SendTemplates.shared.all.filter { identifiers.contains($0.id) }.map { TemplateEntity(id: $0.id, name: $0.displayName) }
     }
 
     @MainActor
     func suggestedEntities() async throws -> [TemplateEntity] {
-        SendTemplates.shared.all.map { TemplateEntity(id: $0.id, name: $0.name) }
+        SendTemplates.shared.all.map { TemplateEntity(id: $0.id, name: $0.displayName) }
     }
 }
 
@@ -182,7 +183,7 @@ extension TranscriptEntity: Transferable {
         FileRepresentation(exportedContentType: .plainText) { transcript in
             let folder = URL.temporaryDirectory.appending(path: "Transcripts/\(UUID().uuidString)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appending(path: transcript.fileName.isEmpty ? "Transcript.txt" : transcript.fileName)
+            let url = folder.appending(path: transcript.fileName.isEmpty ? String(localized: "Transcript.txt") : transcript.fileName)
             try Data(transcript.text.utf8).write(to: url)
             return SentTransferredFile(url)
         }
@@ -202,7 +203,9 @@ enum HandedOn {
     /// Ready, and with its title written (or long enough ago that it
     /// won't be): what the "ready" notice is sent for.
     private static func deliverable(_ r: LocalRecording) -> Bool {
-        guard r.status == "ready" else { return false }
+        // One kept as audio only has no transcript to hand on: its audio
+        // goes out with Get Audio instead.
+        guard r.status == "ready", !r.isRecordOnly else { return false }
         return r.describedAt != nil || r.notifiedAt != nil || (r.polishedAt ?? .now) < Date.now.addingTimeInterval(-600)
     }
 
@@ -234,14 +237,16 @@ enum HandedOn {
 }
 
 enum IntentFailure: LocalizedError {
-    case nothingYet, nothingThatDay, notRecording, notReady, gone
+    case nothingYet, nothingThatDay, notRecording, notReady, gone, noAudio, audioComing
     var errorDescription: String? {
         switch self {
-        case .nothingYet: "There are no finished recordings yet."
-        case .nothingThatDay: "Nothing was recorded that day."
-        case .notRecording: "Nothing is recording."
-        case .notReady: "That recording is still being transcribed. Its transcript is usually ready about a minute after it ends."
-        case .gone: "That recording isn't in jotto any more."
+        case .nothingYet: String(localized: "There are no finished recordings yet.")
+        case .nothingThatDay: String(localized: "Nothing was recorded that day.")
+        case .notRecording: String(localized: "Nothing is recording.")
+        case .notReady: String(localized: "That recording is still being transcribed. Its transcript is usually ready about a minute after it ends.")
+        case .gone: String(localized: "That recording isn't in jotto any more.")
+        case .noAudio: String(localized: "jotto doesn't have that recording's audio any more. How long audio is kept is in Settings → Keep audio.")
+        case .audioComing: String(localized: "That recording's audio is still coming in. Try again in a minute.")
         }
     }
 }
@@ -314,6 +319,38 @@ struct GetTranscriptIntent: AppIntent {
     }
 }
 
+/// One recording's audio, as a file.
+struct GetAudioIntent: AppIntent {
+    static let title: LocalizedStringResource = "Get Audio"
+    static let description = IntentDescription(
+        "A recording's audio as one .m4a file, to save, send or hand to another app. Use it with Find Recordings, or with the recording Stop Recording gives. It works for recordings kept as audio only, and for any other whose audio jotto still has (Settings → Keep audio).",
+        categoryName: "Recording",
+        searchKeywords: ["audio", "file", "export", "sound"]
+    )
+
+    @Parameter(title: "Recording")
+    var recording: RecordingEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Get the audio of \(\.$recording)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        guard let r = LocalStore.shared.recordings[recording.id] else { throw IntentFailure.gone }
+        // All of it, so not while it's still being recorded or its last
+        // parts are on their way from the watch.
+        guard r.audioIsAllHere else { throw IntentFailure.audioComing }
+        let detail = try LocalStore.shared.session(r.id)
+        let title = detail.title ?? Format.provisionalTitle(detail.startedAt)
+        let name = String(TranscriptEntity.fileName(title: title, date: detail.startedAt, markdown: false).dropLast(4))
+        let parts = detail.segments.map { (index: $0.index, offset: $0.offset) }
+        guard let url = await AudioExport.file(session: r.id, parts: parts, named: name) else { throw IntentFailure.noAudio }
+        PhoneLog.shared.note("shortcut_audio", r.id)
+        return .result(value: IntentFile(fileURL: url, filename: url.lastPathComponent, type: .mpeg4Audio))
+    }
+}
+
 /// The newest finished recording, as text.
 struct GetLatestTranscriptIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Latest Transcript"
@@ -333,7 +370,8 @@ struct GetLatestTranscriptIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<TranscriptEntity> {
         guard let latest = LocalStore.shared.recordings.values
-            .filter({ $0.status == "ready" })
+            // One kept as audio only has no transcript to give.
+            .filter({ $0.status == "ready" && !$0.isRecordOnly })
             .max(by: { $0.startedAt < $1.startedAt }) else { throw IntentFailure.nothingYet }
         let item = titled(try LocalStore.shared.session(latest.id))
         let using = template?.template ?? SendTemplates.shared.preferred
@@ -380,9 +418,20 @@ struct GetDayTranscriptsIntent: AppIntent {
 }
 
 /// Starts recording: on the watch if its app is open and in reach, else
-/// on this iPhone (which can start the microphone from a shortcut because
-/// the recording shows as a Live Activity).
-struct StartRecordingIntent: AudioRecordingIntent {
+/// on this iPhone.
+///
+/// A shortcut (the Action Button, Siri, an automation) runs this with
+/// jotto in the background. There iOS starts the microphone only for an
+/// `AudioRecordingIntent` whose recording already shows as a Live
+/// Activity, and lets the activity be asked for from the background only
+/// by a `LiveActivityIntent`: so this is both, and `PhoneRecorder` puts
+/// the activity up before the microphone. Where iOS still says no (Live
+/// Activities turned off, or the microphone never yet allowed), jotto
+/// comes to the front and starts there, as its own record button does,
+/// rather than failing with "Session activation failed".
+struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
     static let title: LocalizedStringResource = "Start Recording"
     static let description = IntentDescription(
         "Starts a jotto recording: on your watch if jotto is open there, otherwise on this phone. Gives the recording, so a later step can open it or get its transcript.",
@@ -392,7 +441,21 @@ struct StartRecordingIntent: AudioRecordingIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<RecordingEntity> & ProvidesDialog {
-        let started = try await RecordStarter.start()
+        let started: (id: String, on: RecordStarter.Where)
+        do {
+            started = try await RecordStarter.start()
+        } catch let failure as PhoneRecorder.StartError {
+            // Not from the background, this time: in front, where the
+            // microphone can be asked for and always starts.
+            guard UIApplication.shared.applicationState != .active,
+                  systemContext.currentMode.canContinueInForeground else { throw failure }
+            PhoneLog.shared.note("shortcut_start_in_front", failure.localizedDescription)
+            try await continueInForeground(alwaysConfirm: false)
+            for _ in 0..<20 where UIApplication.shared.applicationState != .active {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            started = try await RecordStarter.start()
+        }
         return .result(
             value: RecordingEntity.started(started.id),
             dialog: started.on == .watch ? "Recording on your watch." : "Recording on this phone."
@@ -422,6 +485,10 @@ struct StopRecordingIntent: AppIntent {
             Inbox.shared.askWatchToStop(live.id)
         } else {
             throw IntentFailure.notRecording
+        }
+        // Kept as audio only (Settings → Processing → Off): no transcript to promise.
+        if LocalStore.shared.recordings[id]?.recordOnly ?? AppConfig.shared.isRecordOnly {
+            return .result(value: RecordingEntity.started(id), dialog: "Stopped. The audio is saved.")
         }
         return .result(value: RecordingEntity.started(id), dialog: "Stopped. The transcript follows in about a minute.")
     }

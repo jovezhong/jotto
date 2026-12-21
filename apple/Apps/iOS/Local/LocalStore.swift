@@ -54,7 +54,8 @@ final class LocalStore {
                 formatting: Pipeline.shared.tidyProgress(r),
                 naming: Pipeline.shared.describingNow == r.id,
                 place: Places.label(r.places),
-                trimmedFrom: r.trimmedFrom
+                trimmedFrom: r.trimmedFrom,
+                recordOnly: r.recordOnly
             )
         }
     }
@@ -75,7 +76,8 @@ final class LocalStore {
             title: r.title, titleByUser: r.titleByUser, titleSuggestions: r.titleSuggestions,
             summary: r.summary, segmentCount: r.segmentCount, missingSegments: r.missing,
             segments: segments, blocks: blocks, highlights: r.highlights, language: r.locale,
-            tidying: Pipeline.shared.tidyProgress(r), places: r.places
+            tidying: Pipeline.shared.tidyProgress(r), places: r.places,
+            recordOnly: r.recordOnly, titleFromCalendar: r.titleFromCalendar
         )
     }
 
@@ -93,7 +95,7 @@ final class LocalStore {
 
     func rename(_ id: String, to title: String) {
         guard let r = recordings[id] else { return }
-        update(id, startedAt: r.startedAt) { $0.title = title; $0.titleByUser = true }
+        update(id, startedAt: r.startedAt) { $0.title = title; $0.titleByUser = true; $0.titleFromCalendar = nil }
     }
 
     /// Recordings deleted on this iPhone, so late news from the watch about
@@ -114,13 +116,22 @@ final class LocalStore {
         try? FileManager.default.removeItem(at: AudioFiles.directory.appending(path: id))
     }
 
+    /// Whether a recording's audio can go: transcribed before `cutoff`,
+    /// and not one whose audio is all it has (record only, or one being
+    /// transcribed on its own that has no text yet).
+    nonisolated static func mayPurgeAudio(_ r: LocalRecording, before cutoff: Date) -> Bool {
+        guard !r.isRecordOnly, r.keepsAudio != true, let done = r.polishedAt else { return false }
+        return done < cutoff
+    }
+
     /// Deletes the audio of recordings that were transcribed more than
-    /// `days` ago. The text stays. 0 keeps everything.
+    /// `days` ago. The text stays, and record-only recordings keep their
+    /// audio (it is all they have) until deleted. 0 keeps everything.
     func purgeAudio(keepingDays days: Int) {
         guard days > 0 else { return }
         let cutoff = Date.now.addingTimeInterval(-Double(days) * 86_400)
         for r in recordings.values {
-            guard let done = r.polishedAt, done < cutoff else { continue }
+            guard Self.mayPurgeAudio(r, before: cutoff) else { continue }
             let dir = AudioFiles.directory.appending(path: r.id)
             if FileManager.default.fileExists(atPath: dir.path) {
                 try? FileManager.default.removeItem(at: dir)

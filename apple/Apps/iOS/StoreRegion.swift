@@ -40,13 +40,13 @@ final class StoreRegion {
 
     private func set(_ code: String) {
         guard code != country else { return }
-        let wasOn = Cloud.isOn
+        let wasOn = [Cloud.hears, Cloud.writes]
         country = code
         UserDefaults.standard.set(code, forKey: "storeCountry")
         PhoneLog.shared.note("store", code)
         Cloud.settle()
         // Recordings waiting on the service go to this iPhone's models,
         // or the other way round.
-        if wasOn != Cloud.isOn { Pipeline.shared.languageChanged() }
+        if wasOn != [Cloud.hears, Cloud.writes] { Pipeline.shared.languageChanged() }
     }
 }

@@ -46,6 +46,7 @@ jotto is free, and this repository is its full source.
 
 - **Records from your wrist.** Tap the dot in the watch app (a complication gets you there in one tap), or press the Action Button. The watch keeps recording with its screen off, in parts of about a minute cut at a pause, and sends them to your iPhone, where they're heard while jotto is running and otherwise when the watch wakes it: when you look at the recording and when you stop. When the phone is out of reach, the parts wait on the watch and go over later. No watch on? Record on the iPhone itself.
 - **Notes where you were, and keeps up as you talk.** Turn on Places and each recording keeps the place it was made, and the places it moved to. Following location also keeps jotto running on the iPhone while the watch records, so the text arrives as you go. Places stay on the iPhone and go with a recording only when you add them.
+- **Takes its name from your calendar.** Turn on Calendar and a recording made during an event is called what the event is called, from the moment it starts. The title jotto writes from the words stays a suggestion. Event names are read on the iPhone, and nothing on the calendar is changed.
 - **Marks what matters.** A star keeps the seconds around your tap (10 before and 10 after, adjustable). Brackets keep a whole section. Both become highlights in the transcript.
 - **Writes clean text.** Each part is transcribed on the iPhone as it arrives. Fillers, stutters and false starts come out; punctuation, sentences and paragraphs go in; the recording gets a title. *Original* keeps every word, with what was taken out struck through.
 - **Shows the recording as it happens.** A Live screen with the time, a level strip and the latest words, plus a Live Activity on the lock screen and in the Dynamic Island.
@@ -55,15 +56,23 @@ jotto is free, and this repository is its full source.
 
 ## Speech models
 
-Pick one in Settings → Processing.
+jotto does two jobs with a recording, and each one is picked on its own in Settings → Processing.
 
-| Model | Runs | Good for |
-|-------|------|----------|
+**Speech to text**
+
+| Choice | Runs | Good for |
+|--------|------|----------|
 | Apple | On the iPhone, built in | Up to three languages; jotto works out which one each recording is in |
 | Qwen3-ASR 0.6B | On the iPhone's Neural Engine, after a 950 MB download | Chinese and English mixed in one sentence |
-| Your own API key | OpenRouter, or any OpenAI-compatible service such as Groq, Together or OpenAI (from the App Store in China mainland: SiliconFlow, or another service there) | Telling speakers apart; you pay the service directly |
+| OpenRouter, or any OpenAI-compatible service such as Groq, Together or OpenAI | At the service, with your own API key | Telling speakers apart; you pay the service directly |
+| ElevenLabs | At ElevenLabs, with your own API key (the key needs its Speech to Text permission) | Scribe, which tells speakers apart. It only transcribes, so tidying is picked separately |
+| Off | Nowhere | Record only: keeping the audio, with no transcript or title |
 
-Titles and tidying are written on the iPhone by Apple Intelligence where it's available, or by the model behind your key.
+**Tidying and titles** are written on the iPhone by Apple Intelligence where it's available, or by a service with your own key: OpenRouter, or any OpenAI-compatible service.
+
+The two jobs don't have to go to the same place. Speech can stay on the iPhone while a service writes the titles (handy on an iPhone without Apple Intelligence), or ElevenLabs can transcribe while OpenRouter tidies. A service that does both takes one key for both. From the App Store in China mainland the services are Alibaba Cloud Model Studio, SiliconFlow, or another service there.
+
+With Speech to text off, recordings are kept as audio. Any one of them can still be transcribed later: open it and choose ⋯ → Transcribe.
 
 For a feel of how they differ, including a dozen cloud models and what each costs, see [MODELS.md](MODELS.md).
 
@@ -78,12 +87,13 @@ jotto adds its own actions to the Shortcuts app, so recordings can start, stop a
 - **Mark This Moment** puts a star on what's being said right now.
 - On the watch, **Record or Mark** starts a recording, or marks the one that's going; it's made for the Action Button. **Mark Without Opening** marks without bringing jotto to the front.
 
-**Transcripts**
+**Transcripts and audio**
 
 - **Get Latest Transcript** gives the newest finished recording.
 - **Get Transcript** gives a recording you choose, or one found with **Find Recording** (by date or title).
 - **Get a Day's Transcripts** gives every recording from one day.
 - **Get Finished Transcripts** is for automations. It gives every recording that has finished since it last ran for a destination you name, so each recording goes to each place once: nothing twice, nothing skipped.
+- **Get Audio** gives a recording's audio as one `.m4a` file, for Save File or any action that takes a file. It works for record-only recordings, and for any other while jotto still keeps its audio.
 - **Open Recording** opens a recording in jotto.
 
 Transcripts are laid out by one of your Send templates. Give one to an action that takes text, like Send Email or Ask ChatGPT, and it gets the text. Give it to Save File and it becomes a `.md` or `.txt` file named with the date, time and title.
@@ -100,8 +110,8 @@ If a run is missed, the next one catches up. To send to more than one place, mak
 ## Privacy
 
 - No account, no server, no analytics, no ads.
-- Recordings and transcripts stay on your iPhone and watch. Audio is deleted 30 days after it's transcribed; you can make that 7 days, a year, or never.
-- Nothing leaves the app unless you send it, or you use your own API key. With a key, audio and text go straight from your iPhone to that service.
+- Recordings and transcripts stay on your iPhone and watch. Audio from transcribed recordings is deleted 30 days after it's transcribed; you can make that 7 days, a year, or never. Record-only recordings keep their audio until you delete them.
+- Nothing leaves the app unless you send it, or you use your own API key. With a key, the audio goes straight from your iPhone to the service you picked for speech, and the text to the one you picked for tidying.
 
 The full policy is in [PRIVACY.md](PRIVACY.md), also at [neethanwu.com/jotto/privacy](https://neethanwu.com/jotto/privacy). For help, see [SUPPORT.md](SUPPORT.md) or [neethanwu.com/jotto/support](https://neethanwu.com/jotto/support).
 
@@ -139,6 +149,21 @@ To run it on your own iPhone and watch, change these in `apple/project.yml` (and
 - the bundle identifiers, `com.neethanwu.jotto…`
 - the app group, `group.com.neethanwu.jotto`
 
+### Localization
+
+The interface follows the system language. It supports English and Simplified Chinese and falls back to English. The languages you select under Processing apply to speech recognition.
+
+The iPhone app, watch app, Live Activity, and complications share `apple/Apps/Localization/Localizable.xcstrings`. Each app has its own `InfoPlist.xcstrings` for permission prompts and `AppShortcuts.xcstrings` for Siri phrases.
+
+After generating the project, run these commands from `apple/` to check the packaged translations, English plurals, and language fallback on a Mac.
+
+```sh
+build_dir=$(mktemp -d)
+xcodebuild -project Jotto.xcodeproj -scheme Jotto -configuration Debug \
+  -destination 'generic/platform=iOS' -derivedDataPath "$build_dir" CODE_SIGNING_ALLOWED=NO build
+python3 check-localization.py "$build_dir"
+```
+
 ## Licence
 
 GPLv3, with an additional permission that lets jotto be distributed through app stores. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
@@ -148,5 +173,7 @@ The jotto name, wordmark and icons aren't covered by the licence. If you publish
 ## Thanks
 
 jotto's speech model is [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) by the Qwen team at Alibaba Cloud, in the [Core ML export](https://huggingface.co/aufklarer/Qwen3-ASR-CoreML) by aufklarer. The code that runs it is adapted from [speech-swift](https://github.com/soniqo/speech-swift). All three are under the Apache License 2.0.
+
+Simplified Chinese is by [wuyb518](https://github.com/wuyb518). Recording without transcription, and ElevenLabs as a service, are by [jovezhong](https://github.com/jovezhong).
 
 Built by neethan.
