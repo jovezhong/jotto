@@ -216,12 +216,12 @@ struct FlowCard: View {
         return Cloud.hears ? Cloud.sendsTo(.transcribe) : String(localized: "This iPhone")
     }
 
-    /// Nil when nothing is there to: no transcript, or this iPhone picked
+    /// Nil when nothing is there to: no transcript, turned off, or this iPhone picked
     /// and no Apple Intelligence on it.
     private var tidies: String? {
         if config.isRecordOnly { return nil }
         if Cloud.writes { return Cloud.sendsTo(.write) }
-        return Editor.isAvailable ? "Apple" : nil
+        return Cloud.canWrite ? "Apple" : nil
     }
 }
 
@@ -359,6 +359,8 @@ struct RowIcon: View {
             // A place has jotto's own pin, as on Days.
             if name == "pin" {
                 GlyphView(glyph: .pin, color: .jText2).frame(width: 18, height: 18)
+            } else if name == "export" {
+                GlyphView(glyph: .export, color: .jText2).frame(width: 21, height: 21)
             } else {
                 Image(systemName: name)
                     .font(.system(size: 17, weight: .regular))

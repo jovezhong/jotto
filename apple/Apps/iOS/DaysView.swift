@@ -883,7 +883,7 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Three columns: time (48), spine with the state dot (24), content.
+/// Three columns: time (48, or 60 with AM and PM), spine with the state dot (24), content.
 struct TimelineRow: View {
     let entry: TimelineEntry
     let isLast: Bool
@@ -892,10 +892,15 @@ struct TimelineRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             if !typeSize.isAccessibilitySize {
-                Text(Format.time(entry.startedAt))
+                let time = Format.time(entry.startedAt)
+                Text(time)
                     .font(.metaSmall)
                     .foregroundStyle(Color.jText3)
-                    .frame(width: 48, alignment: .leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    // Room to spare before the spine; "20:30" is the longest without AM and PM.
+                    .padding(.trailing, 4)
+                    .frame(width: time.count > 5 ? 60 : 48, alignment: .leading)
                     .padding(.top, 3)
             }
             spine

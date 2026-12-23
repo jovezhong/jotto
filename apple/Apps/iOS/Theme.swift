@@ -150,6 +150,9 @@ enum Glyph {
     case sendFilled
     /// A map pin: where a recording was said.
     case pin
+    case up
+    /// A calendar with an arrow leaving it: Export by date.
+    case export
 }
 
 extension Glyph {
@@ -178,6 +181,23 @@ struct GlyphView: View {
                 p.move(to: CGPoint(x: 15.5, y: 5)); p.addLine(to: CGPoint(x: 8.5, y: 12)); p.addLine(to: CGPoint(x: 15.5, y: 19))
             case .down:
                 p.move(to: CGPoint(x: 5, y: 8.5)); p.addLine(to: CGPoint(x: 12, y: 15.5)); p.addLine(to: CGPoint(x: 19, y: 8.5))
+            case .up:
+                p.move(to: CGPoint(x: 5, y: 15.5)); p.addLine(to: CGPoint(x: 12, y: 8.5)); p.addLine(to: CGPoint(x: 19, y: 15.5))
+            case .export:
+                p.move(to: CGPoint(x: 8.5, y: 20)); p.addLine(to: CGPoint(x: 6, y: 20))
+                p.addArc(tangent1End: CGPoint(x: 4, y: 20), tangent2End: CGPoint(x: 4, y: 18), radius: 2)
+                p.addLine(to: CGPoint(x: 4, y: 7))
+                p.addArc(tangent1End: CGPoint(x: 4, y: 5), tangent2End: CGPoint(x: 6, y: 5), radius: 2)
+                p.addLine(to: CGPoint(x: 18, y: 5))
+                p.addArc(tangent1End: CGPoint(x: 20, y: 5), tangent2End: CGPoint(x: 20, y: 7), radius: 2)
+                p.addLine(to: CGPoint(x: 20, y: 18))
+                p.addArc(tangent1End: CGPoint(x: 20, y: 20), tangent2End: CGPoint(x: 18, y: 20), radius: 2)
+                p.addLine(to: CGPoint(x: 15.5, y: 20))
+                p.move(to: CGPoint(x: 4, y: 9.5)); p.addLine(to: CGPoint(x: 20, y: 9.5))
+                p.move(to: CGPoint(x: 8.5, y: 3)); p.addLine(to: CGPoint(x: 8.5, y: 6.5))
+                p.move(to: CGPoint(x: 15.5, y: 3)); p.addLine(to: CGPoint(x: 15.5, y: 6.5))
+                p.move(to: CGPoint(x: 12, y: 21.5)); p.addLine(to: CGPoint(x: 12, y: 13.2))
+                p.move(to: CGPoint(x: 9.2, y: 16)); p.addLine(to: CGPoint(x: 12, y: 13.2)); p.addLine(to: CGPoint(x: 14.8, y: 16))
             case .close:
                 p.move(to: CGPoint(x: 6.5, y: 6.5)); p.addLine(to: CGPoint(x: 17.5, y: 17.5))
                 p.move(to: CGPoint(x: 17.5, y: 6.5)); p.addLine(to: CGPoint(x: 6.5, y: 17.5))

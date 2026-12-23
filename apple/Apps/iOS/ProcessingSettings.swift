@@ -4,7 +4,7 @@ import SwiftUI
 /// How recordings turn into text, one card for each of the two jobs:
 /// hearing the audio, and writing (tidying and titles). Each card's
 /// first row says who does the job: this iPhone, a service paid for
-/// with your own API key, or, for hearing, nobody (record only). The
+/// with your own API key, or nobody: record only, or transcript only. The
 /// two are picked apart, since some services only hear and some only
 /// write. Keys stay in the Keychain.
 struct ProcessingView: View {
@@ -283,7 +283,7 @@ struct ProcessingView: View {
     }
 
     /// Tidying and titles: Apple's model on this iPhone, where it has
-    /// one, or a service that writes.
+    /// one, a service that writes, or off.
     @ViewBuilder
     private var writeChoices: some View {
         let source = source(.write)
@@ -297,6 +297,11 @@ struct ProcessingView: View {
             ChoiceLine(name: service.name, detail: Self.detail(service, for: .write),
                        selected: source == .service && Cloud.service(for: .write) == service,
                        underIcon: true) { pick(service, for: .write) }
+        }
+        ChoiceLine(name: String(localized: "speech.off", defaultValue: "Off"), detail: String(localized: "Transcript only · no title or summary"),
+                   selected: source == .off, underIcon: true) {
+            setSource(.off, for: .write)
+            foldSoon(.source(.write))
         }
     }
 
@@ -589,7 +594,9 @@ struct ProcessingView: View {
             } else {
                 switch source(slot) {
                 case .off:
-                    note(String(localized: "Record only. To get a transcript of one recording later, open it and choose Transcribe."))
+                    note(slot == .transcribe
+                         ? String(localized: "Record only. To get a transcript of one recording later, open it and choose Transcribe.")
+                         : String(localized: "Transcript only. New recordings go by their time of day, and only fillers like “um” are taken out."))
                 case .phone:
                     note(slot == .transcribe ? String(localized: "Free. The audio stays on this iPhone.") : tidyNote)
                 case .service:

@@ -114,6 +114,19 @@ struct LocalRecording: Codable, Identifiable, Hashable {
         }
     }
 
+    /// Written out with Tidying and titles off: finished as it is. Turning
+    /// it on later doesn't reach back; Transcribe again does it over.
+    mutating func settleWithoutWriting(at now: Date = .now) {
+        tidiedAt = now
+        describedAt = now
+    }
+
+    /// Paragraphs were laid out differently: what a model tidied before is
+    /// tidied again. One never meant to be stays finished.
+    mutating func tidyAgain() {
+        if tidy != nil { tidiedAt = nil }
+    }
+
     var highlights: [Highlight] {
         (marks.map(Highlight.moment(at:)) + (sections ?? []).map { Highlight.section(from: $0.start, to: $0.end) })
             .sorted { $0.at < $1.at }

@@ -6,9 +6,10 @@ import Foundation
 enum AudioExport {
     /// The file, in the temporary directory, named for the recording.
     /// Nil when none of its audio is on this iPhone any more.
-    /// `place` is written into it as where it began.
+    /// `place` is written into it as where it began. `to` puts it there
+    /// instead, whatever its name.
     static func file(session id: String, parts: [(index: Int, offset: Double)], named name: String,
-                     place: PlaceMark? = nil) async -> URL? {
+                     place: PlaceMark? = nil, to destination: URL? = nil) async -> URL? {
         let composition = AVMutableComposition()
         guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return nil }
         for part in parts.sorted(by: { $0.index < $1.index }) {
@@ -27,7 +28,7 @@ enum AudioExport {
             item.value = Places.iso6709(place) as NSString
             session.metadata = [item]
         }
-        let out = URL.temporaryDirectory.appending(path: "\(safe(name)).m4a")
+        let out = destination ?? URL.temporaryDirectory.appending(path: "\(safe(name)).m4a")
         try? FileManager.default.removeItem(at: out)
         do {
             try await session.export(to: out, as: .m4a)

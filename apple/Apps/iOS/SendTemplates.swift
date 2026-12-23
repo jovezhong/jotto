@@ -209,7 +209,7 @@ enum Composer {
             .joined(separator: " · ")
         out += md ? "_\(meta)_\n\n" : "\(meta)\n\n"
         for (detail, title) in details.sorted(by: { $0.detail.startedAt < $1.detail.startedAt }) {
-            let name = "\(Format.time(detail.startedAt)) · \(title)"
+            let name = "\(Format.plainTime(detail.startedAt)) · \(title)"
             out += md ? "## \(name)\n\n" : "\(name)\n"
             out += body(detail, with: template, marksHighlights: marksHighlights, headings: 3, showsTime: false)
         }
@@ -228,7 +228,7 @@ enum Composer {
                              headings: Int, showsTime: Bool = true) -> String {
         let md = template.format == .markdown
         var out = ""
-        var meta = showsTime ? [Format.weekdayDayMonth(detail.startedAt), Format.time(detail.startedAt)] : []
+        var meta = showsTime ? [Format.weekdayDayMonth(detail.startedAt), Format.plainTime(detail.startedAt)] : []
         if let end = detail.endedAt { meta.append(Format.length(end.timeIntervalSince(detail.startedAt))) }
         if !meta.isEmpty {
             out += md ? "_\(meta.joined(separator: " · "))_\n\n" : "\(meta.joined(separator: " · "))\n\n"
@@ -323,29 +323,14 @@ struct SendView: View {
         // No large title: the tab bar already says Send.
         TabPage {
             VStack(alignment: .leading, spacing: 0) {
-                NavigationLink(value: Route.sendAutomatically) {
-                    HStack(spacing: 12) {
-                        // A plain line icon, like every row in Settings: the one Shortcuts
-                        // gives its Automation tab.
-                        RowIcon("clock.badge.checkmark")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Send automatically").font(.reading).foregroundStyle(Color.jText)
-                            Text("With the Shortcuts app")
-                                .font(.scaled(13, .regular, relativeTo: .footnote))
-                                .foregroundStyle(Color.jText3)
-                        }
-                        Spacer(minLength: 8)
-                        Text("Set up")
-                            .font(.scaled(15, .medium, relativeTo: .subheadline))
-                            .foregroundStyle(Color.jText2)
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.jText4)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .contentShape(Rectangle())
-                    .card()
+                CardGroup {
+                    // A plain line icon, like every row in Settings: the one
+                    // Shortcuts gives its Automation tab.
+                    link(.sendAutomatically, icon: "clock.badge.checkmark", title: String(localized: "Send automatically"),
+                         detail: String(localized: "With the Shortcuts app"), value: String(localized: "Set up"))
+                    link(.exportByDate, icon: "export", title: String(localized: "Export by date"),
+                         detail: String(localized: "Transcripts and audio, as files"))
                 }
-                .buttonStyle(.plain)
                 .padding(.top, 12)
 
                 HStack(alignment: .top) {
@@ -380,6 +365,31 @@ struct SendView: View {
             .padding(.bottom, 140)
         }
         .sheet(item: $editing) { TemplateEditor(template: $0) }
+    }
+
+    private func link(_ route: Route, icon: String, title: String, detail: String, value: String? = nil) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 12) {
+                RowIcon(icon)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.reading).foregroundStyle(Color.jText)
+                    Text(detail)
+                        .font(.scaled(13, .regular, relativeTo: .footnote))
+                        .foregroundStyle(Color.jText3)
+                }
+                Spacer(minLength: 8)
+                if let value {
+                    Text(value)
+                        .font(.scaled(15, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(Color.jText2)
+                }
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.jText4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// "+ New" on the Templates heading: a filled capsule, quieter than

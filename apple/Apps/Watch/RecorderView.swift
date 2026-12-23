@@ -418,7 +418,7 @@ private struct KeptScreen: View {
                 ForEach(transfer.pending) { item in
                     HStack(spacing: 8) {
                         DashedRing()
-                        Text(item.startedAt.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))
+                        Text(item.startedAt.formatted(date: .omitted, time: .shortened))
                             .font(.system(size: 15, weight: .medium).monospacedDigit())
                         Spacer()
                         Text("\(max(1, Int(item.length / 60))) min")

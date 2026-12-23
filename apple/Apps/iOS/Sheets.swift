@@ -362,7 +362,7 @@ final class SharedText: NSObject, UIActivityItemSource {
         subject ?? ""
     }
 
-    private static func wantsFile(_ type: UIActivity.ActivityType) -> Bool {
+    nonisolated static func wantsFile(_ type: UIActivity.ActivityType) -> Bool {
         type == .airDrop || type.rawValue.localizedCaseInsensitiveContains("SaveToFiles")
             || type.rawValue.localizedCaseInsensitiveContains("DocumentManager")
     }
