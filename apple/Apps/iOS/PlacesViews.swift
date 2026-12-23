@@ -41,7 +41,7 @@ struct PlacesSheet: View {
                     .foregroundStyle(Color.jText)
                 Text("Your watch starts recordings while this iPhone is locked, and only Always lets jotto begin then. jotto uses location only while a recording goes on and until it's transcribed, at low accuracy. iOS asks twice: While Using first, then Always.")
                     .foregroundStyle(Color.jText2)
-                Text("Prefer While Using? Then jotto stays running from the last time you open it, and iOS shows the location arrow.")
+                Text("Prefer While Using? Then jotto can only start using location while it's open, and stops once there's nothing left to transcribe. iOS shows the location arrow meanwhile.")
                     .foregroundStyle(Color.jText3)
             }
             .font(.scaled(13, .regular, relativeTo: .footnote))
@@ -249,7 +249,7 @@ struct PlacesPage: View {
                         .font(.scaled(15, .semibold, relativeTo: .subheadline))
                         .foregroundStyle(Color.jText)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Your watch starts recordings while this iPhone is locked, and only Always lets jotto begin then. iOS asks twice: While Using first, then Always. With While Using, jotto stays running from the last time you open it, and iOS shows the location arrow.")
+                    Text("Your watch starts recordings while this iPhone is locked, and only Always lets jotto begin then. iOS asks twice: While Using first, then Always. With While Using, jotto can only start while it's open, and stops once there's nothing left to transcribe; iOS shows the location arrow meanwhile.")
                         .font(.scaled(13, .regular, relativeTo: .footnote))
                         .lineSpacing(3)
                         .foregroundStyle(Color.jText2)
@@ -285,7 +285,7 @@ struct PlacesPage: View {
         }
         guard places.isOn else { return nil }
         if places.permission == .authorizedWhenInUse {
-            return Note(text: String(localized: "jotto stays running so it's ready when your watch records, and iOS shows the location arrow. Choose Always to use location only while you record."), action: String(localized: "Change to Always"))
+            return Note(text: String(localized: "With While Using, jotto can only start using location while it's open, and iOS shows the location arrow until the recording is transcribed. Choose Always to start while this iPhone is locked."), action: String(localized: "Change to Always"))
         }
         if !places.isPrecise {
             return Note(text: String(localized: "Precise Location is off for jotto, so places are only roughly right."), action: String(localized: "Open Settings"))

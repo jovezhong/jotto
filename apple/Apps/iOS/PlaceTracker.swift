@@ -10,10 +10,12 @@ import UIKit
 ///
 /// With Always, following starts when a recording does (the watch's nudge
 /// wakes jotto) and stops once its parts are heard. With While Using, iOS
-/// lets jotto start following only while it's in front, so it follows from
-/// the last time jotto was opened, all day, coarsely between recordings,
-/// and iOS shows the location arrow. The log notes fixes, their accuracy
-/// and the battery, never where they were.
+/// lets jotto start following only while it's in front, so it follows
+/// only when jotto is opened during a recording or with parts still to
+/// hear, and stops as soon as there's nothing left to do: nothing keeps
+/// following (and the location arrow in the status bar) once jotto is
+/// idle. The log notes fixes, their accuracy and the battery, never where
+/// they were.
 @MainActor @Observable
 final class PlaceTracker: NSObject {
     static let shared = PlaceTracker()
@@ -99,6 +101,10 @@ final class PlaceTracker: NSObject {
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var stuckBeats = 0
     @ObservationIgnored private var partsLastBeat = 0
+    /// Following stopped because parts could not be heard (no speech model,
+    /// a service that keeps failing): not started again until a new
+    /// recording or part gives it something to do.
+    @ObservationIgnored private var gaveUp = false
 
     private override init() {
         super.init()
@@ -146,9 +152,16 @@ final class PlaceTracker: NSObject {
     /// jotto was opened, all day. Called whenever the pipeline's work
     /// changes: a recording starting, a part arriving, a nudge, a run
     /// ending, jotto coming to the front.
+    /// Whether to be following: only while there's work for it, whatever
+    /// the permission. Following with nothing to do kept jotto running (and
+    /// iOS showing the location arrow) after leaving it.
+    nonisolated static func shouldFollow(isOn: Bool, hasLiveWork: Bool, gaveUp: Bool) -> Bool {
+        isOn && hasLiveWork && !gaveUp
+    }
+
     func update(_ why: String) {
         let live = Pipeline.shared.hasLiveWork
-        let wanted = isOn && (live || permission == .authorizedWhenInUse)
+        let wanted = Self.shouldFollow(isOn: isOn, hasLiveWork: live, gaveUp: gaveUp)
         if wanted, !isFollowing {
             // While Using: iOS gives no location to an app that starts
             // following out of sight.
@@ -165,6 +178,7 @@ final class PlaceTracker: NSObject {
 
     /// A recording has started: a fresh fix from just before stands for its start.
     func recordingStarted() {
+        gaveUp = false
         if let lastFix { take(lastFix) }
     }
 
@@ -225,18 +239,21 @@ final class PlaceTracker: NSObject {
     /// Every five minutes while following: that jotto is still running, the
     /// battery, and a turn for the pipeline (which also closes a recording
     /// the watch went quiet on). Parts that keep failing out of sight with
-    /// no recording going on stop it after fifteen minutes.
+    /// no recording going on stop it after fifteen minutes, whatever the
+    /// permission: stuck parts (no speech model, say) must not keep the
+    /// location arrow up for good.
     private func beat() {
         let left = UIApplication.shared.backgroundTimeRemaining
         PhoneLog.shared.note("place_alive", "fixes=\(fixes) last=\(fixAge) acc=\(accuracy) left=\(left > 999 ? "-" : "\(Int(left))s") \(batteryText)")
         let parts = Pipeline.shared.partsToHear
-        if permission == .authorizedAlways, !Pipeline.shared.hasLiveRecording, parts > 0, parts == partsLastBeat {
+        if !Pipeline.shared.hasLiveRecording, parts > 0, parts == partsLastBeat {
             stuckBeats += 1
         } else {
             stuckBeats = 0
         }
         partsLastBeat = parts
         if stuckBeats >= 3 {
+            gaveUp = true
             stop("stuck with \(parts) parts")
             return
         }
@@ -263,6 +280,7 @@ final class PlaceTracker: NSObject {
 
     /// A part has come in: how fresh a place it would get.
     func partArrived(_ index: Int) {
+        gaveUp = false
         guard isFollowing else { return }
         PhoneLog.shared.note("place_part", "\(index) fix=\(fixAge) acc=\(accuracy)")
     }

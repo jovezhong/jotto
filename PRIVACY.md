@@ -52,7 +52,7 @@ Either way, jotto itself provides no AI service: transcription and writing happe
 
 Location is off unless you turn it on, in Settings → Location → Note where you record (called Places in version 1.0). When it's on:
 
-- jotto uses your iPhone's location at low accuracy. With location set to Always, it does so only while a recording goes on and until the recording is transcribed. With While Using, iOS lets jotto start only while it's open, so it keeps location on from the last time you opened jotto, and iOS shows the location arrow the whole time.
+- jotto uses your iPhone's location at low accuracy. With location set to Always, it does so only while a recording goes on and until the recording is transcribed. With While Using, iOS lets jotto start only while it's open, so it uses location only when a recording is going on or being transcribed while you've opened jotto, stops once there is nothing left to transcribe, and iOS shows the location arrow meanwhile.
 - jotto keeps the place where a recording began and each place it moved a few hundred metres to, as coordinates and a name, with the recording on your iPhone.
 - To put a name to a place, jotto sends its coordinates to Apple's maps service, which answers with a name such as a park or a street. Apple handles them under its own privacy policy. Nothing else about your location leaves your iPhone.
 - Turning Location off stops all of this. Places already kept stay with their recordings until you delete them.

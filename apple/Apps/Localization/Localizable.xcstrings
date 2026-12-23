@@ -3775,12 +3775,12 @@
         }
       }
     },
-    "Prefer While Using? Then jotto stays running from the last time you open it, and iOS shows the location arrow.": {
+    "Prefer While Using? Then jotto can only start using location while it's open, and stops once there's nothing left to transcribe. iOS shows the location arrow meanwhile.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想选“使用 App 期间”？这样每次打开 jotto 后，它都会持续运行，iOS 也会显示定位箭头。"
+            "value": "想选“使用 App 期间”？这样 jotto 只能在打开时开始使用定位，并在没有待转写内容后停止。期间 iOS 会显示定位箭头。"
           }
         }
       }
@@ -6175,12 +6175,12 @@
         }
       }
     },
-    "Your watch starts recordings while this iPhone is locked, and only Always lets jotto begin then. iOS asks twice: While Using first, then Always. With While Using, jotto stays running from the last time you open it, and iOS shows the location arrow.": {
+    "Your watch starts recordings while this iPhone is locked, and only Always lets jotto begin then. iOS asks twice: While Using first, then Always. With While Using, jotto can only start while it's open, and stops once there's nothing left to transcribe; iOS shows the location arrow meanwhile.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手表可能在此 iPhone 锁定时开始录音。只有选择“始终”，jotto 才能在锁屏时启动。iOS 会询问两次，先是“使用 App 期间”，然后是“始终”。如果选择“使用 App 期间”，打开 jotto 后它会持续运行，iOS 也会显示定位箭头。"
+            "value": "手表可能在此 iPhone 锁定时开始录音。只有选择“始终”，jotto 才能在锁屏时启动。iOS 会询问两次，先是“使用 App 期间”，然后是“始终”。如果选择“使用 App 期间”，jotto 只能在打开时启动，并在没有待转写内容后停止；期间 iOS 会显示定位箭头。"
           }
         }
       }
@@ -6561,12 +6561,12 @@
         }
       }
     },
-    "jotto stays running so it's ready when your watch records, and iOS shows the location arrow. Choose Always to use location only while you record.": {
+    "With While Using, jotto can only start using location while it's open, and iOS shows the location arrow until the recording is transcribed. Choose Always to start while this iPhone is locked.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为了在手表开始录音时及时响应，jotto 会持续运行，iOS 也会显示定位箭头。选择“始终”即可让 jotto 仅在录音时使用定位。"
+            "value": "选择“使用 App 期间”时，jotto 只能在打开时开始使用定位，录音转写完成前 iOS 会显示定位箭头。选择“始终”可在此 iPhone 锁定时启动。"
           }
         }
       }

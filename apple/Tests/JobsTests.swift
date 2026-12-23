@@ -165,6 +165,15 @@ struct JobsTests {
         for t in [clean, original, todos, notes] { #expect(t.isAvailable(hidesFormatted: false)) }
     }
 
+    /// Location is followed only while there's work for it, so an idle
+    /// jotto leaves no location arrow in the status bar.
+    @Test func placesAreFollowedOnlyWhileThereIsWork() {
+        #expect(PlaceTracker.shouldFollow(isOn: true, hasLiveWork: true, gaveUp: false))
+        #expect(!PlaceTracker.shouldFollow(isOn: true, hasLiveWork: false, gaveUp: false))
+        #expect(!PlaceTracker.shouldFollow(isOn: true, hasLiveWork: true, gaveUp: true))
+        #expect(!PlaceTracker.shouldFollow(isOn: false, hasLiveWork: true, gaveUp: false))
+    }
+
     @Test func unformattedFlagDefaultsFalseAndSurvivesCodable() throws {
         var r = recording()
         #expect(r.unformatted == nil)
