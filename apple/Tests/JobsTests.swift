@@ -139,4 +139,57 @@ struct JobsTests {
         #expect(r.recordOnly == nil)
         #expect(!r.isRecordOnly)
     }
+
+    // MARK: Unformatted recordings & tabs
+
+    @Test func transcriptTabsHideFormattedWhenOff() {
+        #expect(TranscriptView.availableTabs(isRecordOnly: false, hidesFormatted: true, hasHighlights: false) == [.original])
+        #expect(TranscriptView.availableTabs(isRecordOnly: false, hidesFormatted: true, hasHighlights: true) == [.original, .highlights])
+        #expect(TranscriptView.availableTabs(isRecordOnly: false, hidesFormatted: false, hasHighlights: false) == [.clean, .original])
+        #expect(TranscriptView.availableTabs(isRecordOnly: false, hidesFormatted: false, hasHighlights: true) == [.clean, .original, .highlights])
+        #expect(TranscriptView.availableTabs(isRecordOnly: true, hidesFormatted: true, hasHighlights: true) == [.clean])
+
+        #expect(TranscriptView.initialTab(opensOriginal: false, hidesFormatted: true) == .original)
+        #expect(TranscriptView.initialTab(opensOriginal: true, hidesFormatted: true) == .original)
+        #expect(TranscriptView.initialTab(opensOriginal: false, hidesFormatted: false) == .clean)
+        #expect(TranscriptView.initialTab(opensOriginal: true, hidesFormatted: false) == .original)
+        #expect(TranscriptView.initialTab(opensOriginal: true, hidesFormatted: true, isRecordOnly: true) == .clean)
+    }
+
+    @Test func unformattedRecordingsCannotSendFormattedTemplates() {
+        let (clean, original, todos, notes) = (SendTemplates.builtIn[0], SendTemplates.builtIn[1], SendTemplates.builtIn[2], SendTemplates.builtIn[3])
+        #expect(!clean.isAvailable(hidesFormatted: true))
+        #expect(!todos.isAvailable(hidesFormatted: true))
+        #expect(original.isAvailable(hidesFormatted: true))
+        #expect(notes.isAvailable(hidesFormatted: true))
+        for t in [clean, original, todos, notes] { #expect(t.isAvailable(hidesFormatted: false)) }
+    }
+
+    @Test func unformattedFlagDefaultsFalseAndSurvivesCodable() throws {
+        var r = recording()
+        #expect(r.unformatted == nil)
+        #expect(!r.isUnformatted)
+        r.unformatted = true
+        let decoded = try JSONDecoder().decode(LocalRecording.self, from: JSONEncoder().encode(r))
+        #expect(decoded.unformatted == true)
+        #expect(decoded.isUnformatted)
+    }
+
+    @Test @MainActor func trimmerPreservesUnformattedState() {
+        var r = recording()
+        r.endedAt = r.startedAt.addingTimeInterval(20)
+        r.segmentCount = 1
+        r.unformatted = true
+        r.polishedAt = r.endedAt
+        r.tidiedAt = r.endedAt
+        r.segments[0] = LocalSegment(
+            index: 0, offset: 0, duration: 20,
+            phrases: [Phrase(start: 0, end: 5, text: "um hello there")]
+        )
+        let (cut, _) = Trimmer.cut(r, from: 0, to: 10, id: "trimmed", skipWriting: false)
+        #expect(cut.isUnformatted)
+        #expect(cut.clean.isEmpty)
+        #expect(cut.tidy == nil)
+        #expect(cut.tidiedAt != nil)
+    }
 }

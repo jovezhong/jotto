@@ -82,6 +82,12 @@ struct SendTemplate: Codable, Identifiable, Hashable {
         }
     }
 
+    /// A recording kept without formatting (Tidying and titles: None) has
+    /// no Formatted text, so a template asking for it can't be sent.
+    nonisolated func isAvailable(hidesFormatted: Bool) -> Bool {
+        !(hidesFormatted && content == .clean)
+    }
+
     var placeOn: Bool { addsPlace ?? true }
     var summary: String { "\(content.label) · \(format.short)" }
 }

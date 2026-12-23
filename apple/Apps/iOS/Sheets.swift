@@ -48,8 +48,18 @@ struct SendPanel: View {
     @State private var editing: SendTemplate?
     @State private var listHeight: CGFloat = 0
 
+    /// Nothing was formatted (Tidying and titles: None), so templates that
+    /// send the Formatted text are off.
+    private var hidesFormatted: Bool {
+        AppConfig.shared.isWritingOff || items.contains { $0.detail.isUnformatted }
+    }
+
+    /// The one picked; or, when that one can't be sent for this recording,
+    /// the first that can.
     private var template: SendTemplate {
-        templates.all.first { $0.id == selectedID } ?? templates.preferred
+        let picked = templates.all.first { $0.id == selectedID } ?? templates.preferred
+        if picked.isAvailable(hidesFormatted: hidesFormatted) { return picked }
+        return templates.all.first { $0.isAvailable(hidesFormatted: hidesFormatted) } ?? picked
     }
 
     var body: some View {
@@ -236,8 +246,12 @@ struct SendPanel: View {
     /// in, nothing grows or changes weight. The second line is what the
     /// template asks for, cut to one line.
     private func row(_ t: SendTemplate) -> some View {
-        let on = t.id == selectedID
+        let on = t.id == template.id
+        let available = t.isAvailable(hidesFormatted: hidesFormatted)
         let instruction = t.displayInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note: String? = available
+            ? (instruction.isEmpty ? nil : instruction.replacingOccurrences(of: "\n", with: " "))
+            : String(localized: "Not formatted, so only Original can be sent")
         return Button { select(t.id) } label: {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
@@ -259,10 +273,12 @@ struct SendPanel: View {
                         Spacer(minLength: 8)
                         Text(t.summary).font(.metaSmall).foregroundStyle(Color.jText3)
                     }
-                    Text(instruction.isEmpty ? String(localized: "No instruction") : instruction.replacingOccurrences(of: "\n", with: " "))
-                        .font(.metaSmall)
-                        .foregroundStyle(Color.jText3)
-                        .lineLimit(1)
+                    if let note {
+                        Text(note)
+                            .font(.metaSmall)
+                            .foregroundStyle(Color.jText3)
+                            .lineLimit(1)
+                    }
                 }
             }
             .padding(.vertical, 12)
@@ -270,6 +286,8 @@ struct SendPanel: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Color.jSheetHairline).frame(height: 1) }
         }
         .buttonStyle(.plain)
+        .disabled(!available)
+        .opacity(available ? 1 : 0.4)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

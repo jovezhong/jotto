@@ -70,6 +70,10 @@ struct LocalRecording: Codable, Identifiable, Hashable {
     /// Was audio only, and is being transcribed on its own (⋯ →
     /// Transcribe): its audio is kept until that has given it text.
     var keepsAudio: Bool?
+    /// Polished with Tidying and titles set to None: no rule-based or
+    /// model formatting, opens directly in Original with Formatted hidden.
+    /// Optional so recordings saved earlier still load.
+    var unformatted: Bool?
 
     struct MarkedSection: Codable, Hashable {
         let start: Double
@@ -78,6 +82,7 @@ struct LocalRecording: Codable, Identifiable, Hashable {
 
     var isEnded: Bool { endedAt != nil }
     var isRecordOnly: Bool { recordOnly == true }
+    var isUnformatted: Bool { unformatted == true }
 
     /// Whether it keeps its audio only is settled once, by what
     /// Processing says the first time this iPhone hears of it: at its

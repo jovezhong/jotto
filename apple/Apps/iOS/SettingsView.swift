@@ -55,12 +55,14 @@ struct SettingsView: View {
                 }
 
                 CardSection(String(localized: "Transcripts"), inset: 56) {
-                    ExpandRow(title: String(localized: "Open in"), icon: "doc.text", value: config.opensOriginal ? String(localized: "Original") : String(localized: "Formatted"),
-                              open: openBinding(.openIn)) {
-                        ChoiceLine(name: String(localized: "Formatted"), detail: String(localized: "Tidied into sentences, fillers taken out"),
-                                   selected: !config.opensOriginal, first: true, underIcon: true) { pick { config.opensOriginal = false } }
-                        ChoiceLine(name: String(localized: "Original"), detail: String(localized: "Every word, with the cuts struck through"),
-                                   selected: config.opensOriginal, underIcon: true) { pick { config.opensOriginal = true } }
+                    if !config.isWritingOff {
+                        ExpandRow(title: String(localized: "Open in"), icon: "doc.text", value: config.opensOriginal ? String(localized: "Original") : String(localized: "Formatted"),
+                                  open: openBinding(.openIn)) {
+                            ChoiceLine(name: String(localized: "Formatted"), detail: String(localized: "Tidied into sentences, fillers taken out"),
+                                       selected: !config.opensOriginal, first: true, underIcon: true) { pick { config.opensOriginal = false } }
+                            ChoiceLine(name: String(localized: "Original"), detail: String(localized: "Every word, with the cuts struck through"),
+                                       selected: config.opensOriginal, underIcon: true) { pick { config.opensOriginal = true } }
+                        }
                     }
                     ExpandRow(title: String(localized: "Keep audio"), icon: "waveform", value: KeepAudio.label(config.keepAudioDays),
                               open: openBinding(.keepAudio)) {

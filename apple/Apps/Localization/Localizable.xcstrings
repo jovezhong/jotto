@@ -3054,16 +3054,7 @@
         }
       }
     },
-    "No instruction": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无指令"
-          }
-        }
-      }
-    },
+
     "No matches": {
       "localizations": {
         "zh-Hans": {
@@ -3090,6 +3081,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无转写文本"
+          }
+        }
+      }
+    },
+    "Not formatted, so only Original can be sent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未整理格式，只能发送原文"
           }
         }
       }

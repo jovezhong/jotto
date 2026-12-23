@@ -88,7 +88,8 @@ enum Trimmer {
     }
 
     /// The recording as it is once cut, and the audio files that go with it.
-    static func cut(_ r: LocalRecording, from a: Double, to b: Double, id: String) -> (LocalRecording, [Piece]) {
+    static func cut(_ r: LocalRecording, from a: Double, to b: Double, id: String,
+                    skipWriting: Bool = AppConfig.shared.isWritingOff) -> (LocalRecording, [Piece]) {
         var out = LocalRecording(id: id, startedAt: r.startedAt.addingTimeInterval(a))
         out.endedAt = out.startedAt.addingTimeInterval(b - a)
 
@@ -126,13 +127,22 @@ enum Trimmer {
 
         // What was said stays as it was written, paragraph by paragraph;
         // a paragraph cut short is cleaned again, and formatted again.
-        let blocks = LocalStore.blocks(out).filter { !$0.backchannel }
-        out.clean = Dictionary(blocks.map { ($0.text, r.clean[$0.text] ?? Cleanup.clean($0.text)) }) { first, _ in first }
-        let tidy = r.tidy?.filter { key, _ in out.clean[key] != nil }
-        out.tidy = tidy
-        out.tidiedAt = AppConfig.shared.isWritingOff
-            ? (r.tidiedAt ?? .now)
-            : (blocks.allSatisfy { tidy?[$0.text] != nil } ? r.tidiedAt : nil)
+        let unformatted = r.isUnformatted || (skipWriting && r.clean.isEmpty)
+        if unformatted {
+            out.unformatted = true
+            out.clean = [:]
+            out.tidy = nil
+            out.tidiedAt = r.tidiedAt ?? .now
+        } else {
+            let blocks = LocalStore.blocks(out).filter { !$0.backchannel }
+            out.clean = Dictionary(blocks.map { ($0.text, r.clean[$0.text] ?? Cleanup.clean($0.text)) }) { first, _ in first }
+            let tidy = r.tidy?.filter { key, _ in out.clean[key] != nil }
+            out.tidy = tidy
+            out.tidiedAt = skipWriting
+                ? (r.tidiedAt ?? .now)
+                : (blocks.allSatisfy { tidy?[$0.text] != nil } ? r.tidiedAt : nil)
+            out.unformatted = r.unformatted
+        }
 
         out.title = r.title
         out.titleByUser = r.titleByUser

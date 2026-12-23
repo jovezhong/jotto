@@ -17,8 +17,14 @@ struct TranscriptView: View {
     @State private var error: String?
     /// The tab the switch shows; `shown` is the one on the page, which
     /// changes once the old page has slid out.
-    @State private var tab: Tab = AppConfig.shared.opensOriginal ? .original : .clean
-    @State private var shown: Tab = AppConfig.shared.opensOriginal ? .original : .clean
+    @State private var tab: Tab = TranscriptView.initialTab(
+        opensOriginal: AppConfig.shared.opensOriginal,
+        hidesFormatted: AppConfig.shared.isWritingOff
+    )
+    @State private var shown: Tab = TranscriptView.initialTab(
+        opensOriginal: AppConfig.shared.opensOriginal,
+        hidesFormatted: AppConfig.shared.isWritingOff
+    )
     /// How far the page is pushed sideways while swiping between tabs.
     @State private var slide: CGFloat = 0
     /// The pages beside the shown one, moved up or down so the paragraph
@@ -180,6 +186,11 @@ struct TranscriptView: View {
         }
         .onChange(of: detail == nil) { _, missing in
             if !missing, startsRenaming, !renaming { titleFocused = true }
+        }
+        .onChange(of: AppConfig.shared.isWritingOff) { _, _ in
+            guard let detail else { return }
+            reconcileTab(for: detail)
+            rebuildModels(detail)
         }
         .alert("Delete this recording?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
@@ -447,9 +458,37 @@ struct TranscriptView: View {
 
     // MARK: - Moving between tabs
 
+    nonisolated static func availableTabs(isRecordOnly: Bool, hidesFormatted: Bool, hasHighlights: Bool) -> [Tab] {
+        if isRecordOnly { return [.clean] }
+        let base: [Tab] = hidesFormatted ? [.original] : [.clean, .original]
+        return hasHighlights ? base + [.highlights] : base
+    }
+
+    nonisolated static func initialTab(opensOriginal: Bool, hidesFormatted: Bool, isRecordOnly: Bool = false) -> Tab {
+        if isRecordOnly { return .clean }
+        return (opensOriginal || hidesFormatted) ? .original : .clean
+    }
+
+    private func hidesFormatted(_ detail: SessionDetail) -> Bool {
+        detail.isUnformatted || AppConfig.shared.isWritingOff
+    }
+
     private func tabs(_ detail: SessionDetail) -> [Tab] {
-        if detail.isRecordOnly { return [.clean] }
-        return (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
+        Self.availableTabs(
+            isRecordOnly: detail.isRecordOnly,
+            hidesFormatted: hidesFormatted(detail),
+            hasHighlights: !(detail.highlights ?? []).isEmpty
+        )
+    }
+
+    private func reconcileTab(for detail: SessionDetail) {
+        let allowed = tabs(detail)
+        guard !allowed.contains(shown) || !allowed.contains(tab) else { return }
+        let fallback = allowed.first ?? .original
+        tab = fallback
+        shown = fallback
+        slide = 0
+        shifts = [:]
     }
 
     /// The pages sit side by side, a screen apart, and slide together:
@@ -558,13 +597,16 @@ struct TranscriptView: View {
     }
 
     private func viewSwitch(_ detail: SessionDetail) -> some View {
+        let hidesFormatted = hidesFormatted(detail)
         // Original strikes out what the rules took; the model's rewording
         // isn't counted.
-        let fillers = tab == .original ? fillersGone : 0
+        let fillers = (!hidesFormatted && tab == .original) ? fillersGone : 0
         let marked = detail.highlights?.count ?? 0
         return VStack(spacing: 0) {
             HStack(spacing: 20) {
-                tabButton(String(localized: "Formatted"), selected: tab == .clean) { go(to: .clean) }
+                if !hidesFormatted {
+                    tabButton(String(localized: "Formatted"), selected: tab == .clean) { go(to: .clean) }
+                }
                 tabButton(String(localized: "Original"), selected: tab == .original) { go(to: .original) }
                 if marked > 0 {
                     tabButton(String(localized: "Highlights"), count: marked, selected: tab == .highlights) { go(to: .highlights) }
@@ -690,6 +732,7 @@ struct TranscriptView: View {
     private func rebuildModels(_ detail: SessionDetail) {
         var next: [Tab: PageModel] = [:]
         let highlights = detail.highlights ?? []
+        let hidesFormatted = hidesFormatted(detail)
         for t in [Tab.clean, .original] {
             let original = t == .original
             let rows = rows(detail, original: original)
@@ -702,7 +745,7 @@ struct TranscriptView: View {
                     id: row.id, start: row.block.start,
                     speaker: row.showSpeaker ? Format.speaker(row.block.speaker) : nil,
                     newSection: row.newSection, chips: starts[row.id] ?? [],
-                    text: Self.text(row.block, marked: marked.contains(row.id), original: original),
+                    text: Self.text(row.block, marked: marked.contains(row.id), original: original, plain: original && hidesFormatted),
                     place: moves[row.id]
                 )
             }
@@ -862,7 +905,7 @@ struct TranscriptView: View {
 
     /// A paragraph's text as the body draws it: clean, or the original with
     /// what the rules took struck through, shaded where it's marked.
-    static func text(_ block: TranscriptBlock, marked: Bool, original: Bool) -> NSAttributedString {
+    static func text(_ block: TranscriptBlock, marked: Bool, original: Bool, plain: Bool = false) -> NSAttributedString {
         let out = NSMutableAttributedString()
         func add(_ string: String, _ color: Color, struck: Bool = false) {
             var attributes: [NSAttributedString.Key: Any] = [.font: TranscriptBodyView.font, .foregroundColor: UIColor(color)]
@@ -872,6 +915,8 @@ struct TranscriptView: View {
         }
         if block.backchannel == true {
             add(block.text, .jText4)
+        } else if plain {
+            add(block.text, .jText)
         } else if let clean = block.clean {
             if original {
                 for piece in Self.fillers(raw: block.text, clean: block.trimmed ?? clean).pieces {
@@ -899,21 +944,22 @@ struct TranscriptView: View {
     }
 
     /// Each highlight with what was said in it, in order. Tapping one
-    /// shows it in place in Clean, ready to play from there.
+    /// shows it in place in Clean (or Original when Formatted is hidden), ready to play from there.
     private func highlightList(_ detail: SessionDetail) -> some View {
         let highlights = detail.highlights ?? []
         let spoken = detail.blocks.filter { $0.backchannel != true }
+        let hidesFormatted = hidesFormatted(detail)
         return VStack(alignment: .leading, spacing: 30) {
             ForEach(highlights) { h in
-                highlightItem(h, said: spoken.filter(h.covers))
+                highlightItem(h, said: spoken.filter(h.covers), hidesFormatted: hidesFormatted)
             }
         }
     }
 
-    private func highlightItem(_ h: Highlight, said: [TranscriptBlock]) -> some View {
+    private func highlightItem(_ h: Highlight, said: [TranscriptBlock], hidesFormatted: Bool) -> some View {
         let open = {
             player.seek(to: h.start, play: false)
-            go(to: .clean) {
+            go(to: hidesFormatted ? .original : .clean) {
                 guard let id = said.first?.id else { return }
                 // Once Clean is the page and laid out.
                 Task {
@@ -935,7 +981,7 @@ struct TranscriptView: View {
                 Text("Nothing was said here").font(.reading).foregroundStyle(Color.jText3)
             }
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(said) { block in highlightLine(block) }
+                ForEach(said) { block in highlightLine(block, plain: hidesFormatted) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -949,9 +995,9 @@ struct TranscriptView: View {
         .accessibilityHint("Shows it in the transcript")
     }
 
-    private func highlightLine(_ block: TranscriptBlock) -> some View {
+    private func highlightLine(_ block: TranscriptBlock, plain: Bool = false) -> some View {
         let speaker: Text = block.speaker == nil ? Text("") : Text(Format.speaker(block.speaker) + "  ").font(.speaker)
-        let said: Text = Text(block.clean ?? block.text).font(.reading)
+        let said: Text = Text(plain ? block.text : (block.clean ?? block.text)).font(.reading)
         return (speaker + said)
             .foregroundStyle(Color.jText)
             .lineSpacing(11)
@@ -1119,6 +1165,7 @@ struct TranscriptView: View {
                 do {
                     let fresh = try await API.session(id)
                     detail = fresh
+                    reconcileTab(for: fresh)
                     rebuildModels(fresh)
                     error = nil
                     await player.load(fresh)
@@ -1151,6 +1198,7 @@ struct TranscriptView: View {
             Library.shared.applyRename(id, title: newTitle)
             let fresh = try await API.session(id)
             detail = fresh
+            reconcileTab(for: fresh)
             rebuildModels(fresh)
         } catch {
             self.error = error.localizedDescription

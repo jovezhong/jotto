@@ -249,6 +249,7 @@ final class Pipeline {
             r.clean = [:]
             r.tidy = nil
             r.tidiedAt = nil
+            r.unformatted = nil
             r.polishedAt = nil
             r.describedAt = nil
             r.notifiedAt = .now
@@ -758,7 +759,7 @@ final class Pipeline {
     private func refreshLayouts() {
         let key = "layoutVersion"
         guard UserDefaults.standard.integer(forKey: key) < Self.layoutVersion else { return }
-        for r in store.recordings.values where r.polishedAt != nil && r.imported == nil {
+        for r in store.recordings.values where r.polishedAt != nil && r.imported == nil && !r.isUnformatted {
             let blocks = LocalStore.blocks(r).filter { !$0.backchannel }
             guard blocks.contains(where: { r.clean[$0.text] == nil }) else { continue }
             var clean = r.clean
@@ -1078,16 +1079,19 @@ final class Pipeline {
                 notifyUnlessFormatting(id)
                 break
             }
-            var clean: [String: String] = [:]
-            for b in LocalStore.blocks(r) where !b.backchannel {
-                clean[b.text] = Cleanup.clean(b.text)
-            }
             let skipWriting = AppConfig.shared.isWritingOff
+            var clean: [String: String] = [:]
+            if !skipWriting {
+                for b in LocalStore.blocks(r) where !b.backchannel {
+                    clean[b.text] = Cleanup.clean(b.text)
+                }
+            }
             store.update(id, startedAt: r.startedAt) {
                 $0.clean = clean
                 $0.polishedAt = .now
+                $0.unformatted = skipWriting ? true : nil
                 // Paragraphs formatted while it went on that changed since.
-                $0.tidy = $0.tidy?.filter { clean[$0.key] != nil }
+                $0.tidy = skipWriting ? nil : $0.tidy?.filter { clean[$0.key] != nil }
                 // Tidying and titles set to None: settled now, so turning it
                 // back on later doesn't backfill older recordings, and
                 // Shortcuts ("Get Finished Transcripts") delivers it at once.

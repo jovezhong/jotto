@@ -77,7 +77,7 @@ final class LocalStore {
             summary: r.summary, segmentCount: r.segmentCount, missingSegments: r.missing,
             segments: segments, blocks: blocks, highlights: r.highlights, language: r.locale,
             tidying: Pipeline.shared.tidyProgress(r), places: r.places,
-            recordOnly: r.recordOnly, titleFromCalendar: r.titleFromCalendar
+            recordOnly: r.recordOnly, unformatted: r.unformatted, titleFromCalendar: r.titleFromCalendar
         )
     }
 

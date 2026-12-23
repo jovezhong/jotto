@@ -60,10 +60,13 @@ struct SessionDetail: Decodable, Identifiable {
     var places: [PlaceMark]? = nil
     /// Recorded without transcription: audio only.
     var recordOnly: Bool? = nil
+    /// Polished with Tidying and titles set to None: skips formatting.
+    var unformatted: Bool? = nil
     /// The title is the calendar event's name.
     var titleFromCalendar: Bool? = nil
 
     var isRecordOnly: Bool { recordOnly == true }
+    var isUnformatted: Bool { unformatted == true }
 
     struct Tidying: Decodable, Hashable {
         let done: Int
