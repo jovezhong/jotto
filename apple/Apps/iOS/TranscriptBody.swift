@@ -35,6 +35,10 @@ struct TranscriptBody: UIViewRepresentable {
     /// Bumped by the caller whenever `paragraphs` changes.
     let version: Int
     let current: Int?
+    /// What Find found here, and the one it's on.
+    var marks = FindMarks()
+    /// Where the match Find is on sits, from the top, to scroll to it.
+    var matchShown: (TranscriptBodyView.Span) -> Void = { _ in }
     let play: (Int) -> Void
     let moveHere: (Int) -> Void
     let highlight: (_ first: Int, _ last: Int) -> Void
@@ -45,7 +49,9 @@ struct TranscriptBody: UIViewRepresentable {
 
     func updateUIView(_ view: TranscriptBodyView, context: Context) {
         view.handlers = (play, moveHere, highlight, anchors)
+        view.matchShown = matchShown
         view.show(paragraphs, version: version, current: current)
+        view.mark(marks)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: TranscriptBodyView, context: Context) -> CGSize? {
@@ -76,10 +82,21 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
     var handlers: (play: (Int) -> Void, moveHere: (Int) -> Void, highlight: (Int, Int) -> Void,
                    anchors: ([Int: Span]) -> Void)?
 
+    var matchShown: ((Span) -> Void)?
+    private var marks = FindMarks()
+    private let underlines = UnderlineView()
+    private var currentMark: [UIView] = []
+    /// The stretch of the page whose matches are underlined: what's on
+    /// screen and about a screen either side, so a word said a thousand
+    /// times costs no more than one said twice.
+    private var underlined: ClosedRange<CGFloat>?
+
     private let textView = UITextView()
     private var paragraphs: [TranscriptParagraph] = []
     /// Each paragraph's text in the whole, in UTF-16.
     private var ranges: [NSRange] = []
+    /// Where each paragraph is in `paragraphs`, by its id.
+    private var places: [Int: Int] = [:]
     private var current: Int?
     private var overlays: [UIView] = []
     private var timeLabels: [UILabel] = []
@@ -137,6 +154,8 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
         band.isUserInteractionEnabled = false
         addSubview(band)
         addSubview(textView)
+        underlines.isHidden = true
+        insertSubview(underlines, belowSubview: textView)
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.cancelsTouchesInView = false
@@ -171,6 +190,7 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
     private func rebuildText() {
         let whole = NSMutableAttributedString()
         ranges = []
+        places = Dictionary(paragraphs.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         for (i, p) in paragraphs.enumerated() {
             let style = NSMutableParagraphStyle()
             style.lineSpacing = 11
@@ -220,6 +240,7 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
         guard bounds.width != laidOutWidth || overlays.isEmpty != paragraphs.isEmpty else { return }
         laidOutWidth = bounds.width
         layOutOverlays()
+        layOutMarks(report: false)
     }
 
     private func layOutOverlays() {
@@ -285,8 +306,12 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
             textTops.append(textTop)
             let firstRow = top == textTop ? lineHeight : Self.chipRow
 
-            let time = UILabel(frame: CGRect(x: 0, y: top, width: Self.gutter, height: firstRow))
+            let time = UILabel(frame: CGRect(x: 0, y: top, width: Self.gutter - 4, height: firstRow))
             time.text = Format.clock(p.start)
+            // "1:18:22" is wider than the gutter.
+            time.adjustsFontSizeToFitWidth = true
+            time.minimumScaleFactor = 0.6
+            time.baselineAdjustment = .alignCenters
             time.isAccessibilityElement = false
             timeLabels.append(time)
             add(time)
@@ -394,6 +419,109 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
         }
     }
 
+    // MARK: Find
+
+    /// Drawn over and under the text rather than set in it: changing the
+    /// text has the whole of a long recording laid out again, and this
+    /// runs on every letter typed.
+    func mark(_ new: FindMarks) {
+        guard new != marks else { return }
+        let moved = new.current.map { new.matches[$0] } != marks.current.map { marks.matches[$0] }
+        marks = new
+        // Not laid out yet: the layout to come marks them.
+        guard laidOutWidth == bounds.width, laidOutWidth > 0 else {
+            reportsMatch = moved
+            return
+        }
+        layOutMarks(report: moved)
+    }
+
+    private var reportsMatch = false
+
+    private func layOutMarks(report: Bool) {
+        currentMark.forEach { $0.removeFromSuperview() }
+        currentMark = []
+        underlined = nil
+        underlineMore()
+        let report = report || reportsMatch
+        reportsMatch = false
+        guard let i = marks.current, marks.matches.indices.contains(i) else { return }
+        let pieces = pieces(of: marks.matches[i])
+        for piece in pieces {
+            let chip = MatchChip(piece: piece)
+            addSubview(chip)
+            currentMark.append(chip)
+        }
+        guard report, let first = pieces.first, let last = pieces.last else { return }
+        let span = Span(top: first.box.minY, bottom: last.box.maxY)
+        let shown = matchShown
+        DispatchQueue.main.async { shown?(span) }
+    }
+
+    /// Underlines the matches around what's on screen, once the page has
+    /// moved past those already underlined.
+    private func underlineMore() {
+        guard !marks.matches.isEmpty else {
+            underlines.isHidden = true
+            return
+        }
+        guard let window else { return }
+        let seen = convert(window.bounds, from: window)
+        if let underlined, underlined.contains(max(seen.minY, 0)), underlined.contains(min(seen.maxY, max(bounds.height, 0))) { return }
+        let reach = (seen.minY - seen.height)...(seen.maxY + seen.height)
+        underlined = reach
+        var lines: [CGRect] = []
+        for (i, match) in marks.matches.enumerated() where i != marks.current {
+            guard let p = index(of: match.paragraph), bottoms.indices.contains(p),
+                  textTops[p] <= reach.upperBound, bottoms[p] >= reach.lowerBound else { continue }
+            for piece in pieces(of: match) {
+                lines.append(CGRect(x: piece.box.minX, y: piece.baseline + 3, width: piece.box.width, height: 2))
+            }
+        }
+        underlines.isHidden = false
+        underlines.show(lines)
+    }
+
+    private func index(of paragraph: Int) -> Int? { places[paragraph] }
+
+    /// A match as it falls on the page: one piece for each line it's on.
+    fileprivate struct Piece {
+        let text: NSAttributedString
+        let box: CGRect
+        let baseline: CGFloat
+        /// Punctuation right after it, which the ground mustn't cover.
+        let tight: Bool
+    }
+
+    private func pieces(of match: TranscriptFind.Match) -> [Piece] {
+        guard let p = index(of: match.paragraph), ranges.indices.contains(p),
+              NSMaxRange(match.range) <= ranges[p].length,
+              let layout = textView.textLayoutManager, let whole = textView.attributedText else { return [] }
+        let start = layout.documentRange.location
+        let from = ranges[p].location + match.range.location
+        guard let a = layout.location(start, offsetBy: from),
+              let b = layout.location(a, offsetBy: match.range.length),
+              let range = NSTextRange(location: a, end: b) else { return [] }
+        var pieces: [Piece] = []
+        let inset = textView.textContainerInset
+        let font = Self.font
+        let string = whole.string as NSString
+        layout.enumerateTextSegments(in: range, type: .standard, options: []) { part, frame, baseline, _ in
+            guard let part, frame.width > 0 else { return true }
+            let said = NSRange(location: layout.offset(from: start, to: part.location),
+                               length: layout.offset(from: part.location, to: part.endLocation))
+            guard said.length > 0, NSMaxRange(said) <= whole.length else { return true }
+            let line = inset.top + frame.minY + baseline
+            pieces.append(Piece(text: whole.attributedSubstring(from: said),
+                                box: CGRect(x: inset.left + frame.minX, y: line - font.ascender,
+                                            width: frame.width, height: font.ascender - font.descender),
+                                baseline: line, tight: NSMaxRange(said) < whole.length
+                                    && !CharacterSet.whitespacesAndNewlines.contains(UnicodeScalar(string.character(at: NSMaxRange(said))) ?? " ")))
+            return true
+        }
+        return pieces
+    }
+
     // MARK: Touch
 
     private func paragraph(atY y: CGFloat) -> Int? {
@@ -454,6 +582,7 @@ final class TranscriptBodyView: UIView, UITextViewDelegate, UIGestureRecognizerD
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         if self.scrollWatch?.offset != y { self.scrollWatch = (y, .now) }
+                        self.underlineMore()
                     }
                 }
                 break
@@ -510,6 +639,67 @@ struct PlaceChip: View {
         .frame(height: 24)
         .background(Color.jFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .fixedSize()
+    }
+}
+
+/// The line under every match but the one Find is on. One view for all of
+/// them, as big as what they cover.
+private final class UnderlineView: UIView {
+    private var lines: [CGRect] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ lines: [CGRect]) {
+        let area = lines.reduce(CGRect.null) { $0.union($1) }
+        frame = area.isNull ? .zero : area.integral
+        self.lines = lines.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) }
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        UIColor(Color.jText).setFill()
+        for line in lines { UIBezierPath(roundedRect: line, cornerRadius: 1).fill() }
+    }
+}
+
+/// The match Find is on: the page's colours turned round, over the words.
+/// Not the marker's grey, which means a highlight.
+private final class MatchChip: UIView {
+    private let piece: TranscriptBodyView.Piece
+    private static let margin = CGSize(width: 2, height: 1)
+
+    init(piece: TranscriptBodyView.Piece) {
+        self.piece = piece
+        let right = piece.tight ? 0.5 : Self.margin.width
+        super.init(frame: CGRect(x: piece.box.minX - Self.margin.width, y: piece.box.minY - Self.margin.height,
+                                 width: piece.box.width + Self.margin.width + right, height: piece.box.height + Self.margin.height * 2))
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ rect: CGRect) {
+        UIColor(Color.jText).setFill()
+        UIBezierPath(roundedRect: bounds, cornerRadius: 5).fill()
+        let text = NSMutableAttributedString(attributedString: piece.text)
+        let all = NSRange(location: 0, length: text.length)
+        text.removeAttribute(.backgroundColor, range: all)
+        text.removeAttribute(.paragraphStyle, range: all)
+        text.addAttribute(.foregroundColor, value: UIColor(Color.jBg), range: all)
+        // With no options the point given is the line's own start, on its baseline.
+        text.draw(with: CGRect(x: Self.margin.width, y: Self.margin.height + TranscriptBodyView.font.ascender, width: 0, height: 0),
+                  options: [], context: nil)
     }
 }
 

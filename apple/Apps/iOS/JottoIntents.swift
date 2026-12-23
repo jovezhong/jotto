@@ -162,11 +162,26 @@ struct TranscriptEntity: TransientAppEntity {
     /// "2026-11-13 0830 Coffee with Priya.md", without the characters
     /// file systems and sync services trip on.
     static func fileName(title: String, date: Date, markdown: Bool) -> String {
+        "\(baseName(title: title, date: date)).\(markdown ? "md" : "txt")"
+    }
+
+    /// The same without what kind of file it is.
+    static func baseName(title: String, date: Date, calendar: Calendar = .current) -> String {
         let safe = title.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\n")).joined(separator: " ")
             .trimmingCharacters(in: .whitespaces)
-        let stamp = date.formatted(.iso8601.year().month().day()) + " " + date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-            .replacingOccurrences(of: ":", with: "")
-        return "\(stamp) \(safe.prefix(80)).\(markdown ? "md" : "txt")"
+        let time = calendar.dateComponents([.hour, .minute], from: date)
+        let stamp = dayStamp(date, calendar: calendar) + String(format: " %02d%02d", time.hour ?? 0, time.minute ?? 0)
+        return "\(stamp) \(safe.prefix(80))".trimmingCharacters(in: .whitespaces)
+    }
+
+    /// "2026-11-13", the day it was here. Put together by hand: the ISO
+    /// format gives the day in Greenwich, a day off for an evening in
+    /// America, and a 12-hour clock would write 8:30 in the evening as 0830.
+    static func dayStamp(_ date: Date, calendar: Calendar = .current) -> String {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let day = gregorian.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
     @MainActor

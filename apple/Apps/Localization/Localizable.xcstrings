@@ -219,6 +219,16 @@
         }
       }
     },
+    "%@, about %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，约 %2$@"
+          }
+        }
+      }
+    },
     "%@, as one m4a file": {
       "localizations": {
         "zh-Hans": {
@@ -269,6 +279,34 @@
         }
       }
     },
+    "%lld Markdown files": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Markdown file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Markdown files"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个 Markdown 文件"
+          }
+        }
+      }
+    },
     "%lld days": {
       "localizations": {
         "en": {
@@ -293,6 +331,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 天"
+          }
+        }
+      }
+    },
+    "%lld files couldn't be made. Keep jotto open and try again for all of them.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file couldn't be made. Keep jotto open and try again for all of them."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files couldn't be made. Keep jotto open and try again for all of them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 个文件没有生成。请让 jotto 保持打开，再试一次。"
           }
         }
       }
@@ -375,6 +441,34 @@
         }
       }
     },
+    "%lld m4a files": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld m4a file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld m4a files"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个 m4a 文件"
+          }
+        }
+      }
+    },
     "%lld marks": {
       "localizations": {
         "en": {
@@ -441,6 +535,16 @@
         }
       }
     },
+    "%lld of %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 个，共 %2$lld 个"
+          }
+        }
+      }
+    },
     "%lld parts": {
       "localizations": {
         "en": {
@@ -493,6 +597,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条录音"
+          }
+        }
+      }
+    },
+    "%lld recordings no longer have their audio. Settings → Keep audio says how long it stays.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld recording no longer has its audio. Settings → Keep audio says how long it stays."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld recordings no longer have their audio. Settings → Keep audio says how long it stays."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条录音的音频已经不在了。保留多久见“设置”→“音频保留时间”。"
           }
         }
       }
@@ -571,6 +703,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 位说话人"
+          }
+        }
+      }
+    },
+    "%lld text files": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld text file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld text files"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个文本文件"
           }
         }
       }
@@ -671,6 +831,16 @@
         }
       }
     },
+    ", ": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
     "/ %@": {
       "shouldTranslate": false
     },
@@ -720,6 +890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "950 MB"
+          }
+        }
+      }
+    },
+    "A file for each recording, named by its date and title.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条录音一个文件，按日期和标题命名。"
           }
         }
       }
@@ -1114,6 +1294,16 @@
         }
       }
     },
+    "Audio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频"
+          }
+        }
+      }
+    },
     "Audio goes from this iPhone straight to %@. You pay them, not jotto.": {
       "localizations": {
         "zh-Hans": {
@@ -1344,6 +1534,16 @@
         }
       }
     },
+    "Clear %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除%@"
+          }
+        }
+      }
+    },
     "Clear address": {
       "localizations": {
         "zh-Hans": {
@@ -1384,6 +1584,16 @@
         }
       }
     },
+    "Clear month": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除整月"
+          }
+        }
+      }
+    },
     "Clear name": {
       "localizations": {
         "zh-Hans": {
@@ -1410,6 +1620,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭"
+          }
+        }
+      }
+    },
+    "Closes the calendar": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭日历"
           }
         }
       }
@@ -1584,6 +1804,16 @@
         }
       }
     },
+    "Counting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在统计"
+          }
+        }
+      }
+    },
     "Cut: %@": {
       "localizations": {
         "zh-Hans": {
@@ -1625,6 +1855,16 @@
       }
     },
     "Date": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期"
+          }
+        }
+      }
+    },
+    "Dates": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -1894,12 +2134,60 @@
         }
       }
     },
+    "Everything": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "Export %lld files…": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Export %lld file…"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Export %lld files…"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出 %lld 个文件…"
+          }
+        }
+      }
+    },
     "Export all": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "全部导出"
+          }
+        }
+      }
+    },
+    "Export by date": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按日期导出"
           }
         }
       }
@@ -1930,6 +2218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“文件”或“邮件”"
+          }
+        }
+      }
+    },
+    "Find in this recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这条录音里查找"
           }
         }
       }
@@ -2200,6 +2498,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在准备 %@ 语音模型"
+          }
+        }
+      }
+    },
+    "Getting the files ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备文件"
           }
         }
       }
@@ -2994,6 +3302,16 @@
         }
       }
     },
+    "Next match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个匹配项"
+          }
+        }
+      }
+    },
     "Night recording": {
       "localizations": {
         "zh-Hans": {
@@ -3044,6 +3362,16 @@
         }
       }
     },
+    "No days picked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有选日期"
+          }
+        }
+      }
+    },
     "No highlights were marked in this recording.": {
       "localizations": {
         "zh-Hans": {
@@ -3084,6 +3412,16 @@
         }
       }
     },
+    "No recordings on these days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些天没有录音"
+          }
+        }
+      }
+    },
     "No transcript": {
       "localizations": {
         "zh-Hans": {
@@ -3110,6 +3448,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "尚未询问"
+          }
+        }
+      }
+    },
+    "Not enough room on this iPhone. Pick fewer days, or leave the audio out.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 空间不够。少选几天，或者不带音频。"
           }
         }
       }
@@ -3210,6 +3558,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "此处无人说话"
+          }
+        }
+      }
+    },
+    "Nothing to export": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可导出的内容"
           }
         }
       }
@@ -3674,6 +4032,16 @@
         }
       }
     },
+    "Pick dates": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择日期"
+          }
+        }
+      }
+    },
     "Pick one each time you send.": {
       "localizations": {
         "zh-Hans": {
@@ -3800,6 +4168,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "按一下"
+          }
+        }
+      }
+    },
+    "Previous match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一个匹配项"
           }
         }
       }
@@ -4344,6 +4722,26 @@
         }
       }
     },
+    "Select %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择%@"
+          }
+        }
+      }
+    },
+    "Select month": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择整月"
+          }
+        }
+      }
+    },
     "Send": {
       "localizations": {
         "zh-Hans": {
@@ -4854,6 +5252,16 @@
         }
       }
     },
+    "Tap a day, or drag across several.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点选一天，或横着拖过几天。"
+          }
+        }
+      }
+    },
     "Tap jotto": {
       "localizations": {
         "zh-Hans": {
@@ -5074,6 +5482,16 @@
         }
       }
     },
+    "The files couldn't be made. Keep jotto open and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件没有生成。请让 jotto 保持打开，再试一次。"
+          }
+        }
+      }
+    },
     "The languages people speak in your recordings. With more than one, jotto listens to the start of each recording and picks.": {
       "localizations": {
         "zh-Hans": {
@@ -5264,6 +5682,16 @@
         }
       }
     },
+    "This month": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月"
+          }
+        }
+      }
+    },
     "This part is too long for Qwen3-ASR Flash.": {
       "localizations": {
         "zh-Hans": {
@@ -5310,6 +5738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "此服务未在中国大陆提供。jotto 在这里支持百炼、硅基流动和 DeepSeek 等可用服务。"
+          }
+        }
+      }
+    },
+    "This week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周"
           }
         }
       }
@@ -5510,6 +5948,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写文本"
+          }
+        }
+      }
+    },
+    "Transcripts and audio, as files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把转写文本和音频存成文件"
           }
         }
       }
@@ -5750,6 +6198,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "功能说明"
+          }
+        }
+      }
+    },
+    "What to export": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出内容"
           }
         }
       }

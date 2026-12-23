@@ -359,6 +359,8 @@ struct RowIcon: View {
             // A place has jotto's own pin, as on Days.
             if name == "pin" {
                 GlyphView(glyph: .pin, color: .jText2).frame(width: 18, height: 18)
+            } else if name == "export" {
+                GlyphView(glyph: .export, color: .jText2).frame(width: 21, height: 21)
             } else {
                 Image(systemName: name)
                     .font(.system(size: 17, weight: .regular))

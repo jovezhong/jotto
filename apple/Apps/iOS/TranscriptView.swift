@@ -47,6 +47,15 @@ struct TranscriptView: View {
     @State private var renaming = false
     @State private var draftTitle = ""
     @FocusState private var titleFocused: Bool
+    /// Find: the bar is up, what's typed, and what it found on the page shown.
+    @State private var finding = false
+    @State private var findText = ""
+    @State private var marks = FindMarks()
+    /// The text the matches are for: a new one starts from where you were.
+    @State private var foundFor = ""
+    /// Where you were reading when Find opened, in seconds.
+    @State private var findFrom: Double = 0
+    @FocusState private var findFocused: Bool
     @State private var confirmDelete = false
     @State private var scrolledToStart = false
     @State private var pickingLanguages = false
@@ -81,7 +90,8 @@ struct TranscriptView: View {
                             pages(detail)
                                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { where_.bodyTop = $0 }
                                 .padding(.top, 20)
-                                .padding(.bottom, 140)
+                                // While finding, room for the last words to clear the keyboard.
+                                .padding(.bottom, finding ? 420 : 140)
                                 // While the title is being edited the transcript
                                 // steps back. A veil over it rather than changing
                                 // the rows themselves: touching the selectable
@@ -105,6 +115,7 @@ struct TranscriptView: View {
             }
             .scrollIndicators(.hidden)
             .scrollPosition($scroll)
+            .scrollDismissesKeyboard(finding ? .immediately : .automatic)
             .scrollDisabled(swiping)
             .onScrollGeometryChange(for: Bool.self) { geo in
                 geo.contentOffset.y + geo.contentInsets.top > headHeight - 1
@@ -173,6 +184,7 @@ struct TranscriptView: View {
         }
         // The title is always the field; focusing it is what starts a rename.
         .onChange(of: titleFocused) { _, focused in
+            if focused, finding { stopFinding() }
             if focused, !renaming { withAnimation(Self.editMotion) { renaming = true } }
         }
         .onChange(of: detail.map { title($0) } ?? "", initial: true) { _, current in
@@ -188,6 +200,14 @@ struct TranscriptView: View {
             Text(DeleteCopy.message(detail.map { title($0) } ?? String(localized: "This recording")))
         }
         .task(id: polls) { await poll() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
+            where_.keyboardTop = frame.height > 0 && frame.minY < where_.playerTop ? frame.minY : .infinity
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            where_.keyboardTop = .infinity
+        }
+        .task(id: FindKey(on: finding, text: findText, tab: shown, version: modelVersion)) { await find() }
         .sheet(isPresented: $pickingLanguages) { LanguageView() }
         .fullScreenCover(isPresented: $trimming) {
             if let detail {
@@ -224,6 +244,9 @@ struct TranscriptView: View {
                 }
                 .padding(.horizontal, 20)
                 .transition(Self.barSwap)
+            } else if finding {
+                findBar
+                    .transition(Self.barSwap)
             } else {
                 browsingBar
                     .transition(Self.barSwap)
@@ -236,6 +259,11 @@ struct TranscriptView: View {
         HStack(spacing: 10) {
             CircleIconButton(glyph: .back, label: String(localized: "Back")) { dismiss() }
             Spacer()
+            if canFind {
+                CircleIconButton(glyph: .search, label: String(localized: "Find in this recording")) { startFinding() }
+            }
+            CircleIconButton(glyph: .sendFilled, label: String(localized: "Send")) { sharing = true }
+                .disabled(detail == nil)
             Menu {
                 Button { renameRequests += 1 } label: { Label { Text("Rename") } icon: { Glyph.pen.image() } }
                 if detail != nil, LocalStore.shared.recordings[id].map(Trimmer.canTrim) == true {
@@ -290,13 +318,129 @@ struct TranscriptView: View {
                 CircleGlyph(glyph: .more)
             }
             .accessibilityLabel("More")
-            // The same circle as Back and More: the player's play button is
-            // this screen's one inverted control.
-            CircleIconButton(glyph: .sendFilled, label: String(localized: "Send")) { sharing = true }
-                .disabled(detail == nil)
         }
         .padding(.horizontal, 20)
         .frame(height: 52)
+    }
+
+    // MARK: - Find
+
+    private struct FindKey: Equatable {
+        let on: Bool
+        let text: String
+        let tab: Tab
+        let version: Int
+    }
+
+    /// Nothing to look through in a recording kept as audio, or before its
+    /// first words are in.
+    private var canFind: Bool { detail.map { !$0.isRecordOnly && !$0.blocks.isEmpty } ?? false }
+
+    /// The field Search on Days has, in the bar's place.
+    private var findBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                GlyphView(glyph: .search, color: .jText3).frame(width: 16, height: 16)
+                TextField("Find in this recording", text: $findText)
+                    .font(.rowTitle)
+                    .foregroundStyle(Color.jText)
+                    .tint(Color.jLive)
+                    .focused($findFocused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                ClearButton(text: $findText) { findFocused = true }
+                    .padding(.trailing, -6)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .fieldBackground()
+
+            Button("Cancel") { stopFinding() }
+                .font(.label)
+                .foregroundStyle(Color.jText2)
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 52)
+    }
+
+    /// "2 of 5" and the way to the next, where the fillers are counted.
+    @ViewBuilder
+    private var findCount: some View {
+        if TranscriptFind.needle(findText) != nil, foundFor == findText {
+            HStack(spacing: 6) {
+                Text(marks.current.map { String(localized: "\($0 + 1) of \(marks.matches.count)") } ?? String(localized: "No matches"))
+                    .font(.meta.monospacedDigit())
+                    .foregroundStyle(Color.jText3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if marks.matches.count > 1 {
+                    HStack(spacing: 6) {
+                        CircleIconButton(glyph: .up, label: String(localized: "Previous match"), size: 32) { step(-1) }
+                        CircleIconButton(glyph: .down, label: String(localized: "Next match"), size: 32) { step(1) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func startFinding() {
+        findFrom = readingFrom
+        findText = ""
+        withAnimation(Self.editMotion) {
+            finding = true
+            // The title steps out of the way: the words are what's looked through.
+            if where_.offset < headHeight { scroll.scrollTo(y: headHeight) }
+        }
+        findFocused = true
+        // Highlights are pieces of Formatted: look through all of it.
+        if tab == .highlights { go(to: .clean) }
+    }
+
+    private func stopFinding() {
+        findFocused = false
+        withAnimation(Self.editMotion) { finding = false }
+        findText = ""
+        foundFor = ""
+        marks = FindMarks()
+    }
+
+    /// When the first paragraph still showing under the switch was said.
+    private var readingFrom: Double {
+        let line = where_.headerBottom - where_.bodyTop
+        guard line > 0, let here = spans[shown],
+              let first = here.filter({ $0.value.bottom > line }).min(by: { $0.value.top < $1.value.top }) else { return 0 }
+        return models[shown]?.items.first { $0.id == first.key }?.start ?? 0
+    }
+
+    /// Looks through the page shown, a moment after the last letter.
+    private func find() async {
+        guard finding, let model = models[shown] else { return }
+        let text = findText
+        if text != foundFor {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+        }
+        let found = TranscriptFind.matches(text, in: model.items.map { ($0.id, $0.start, $0.text.string) })
+        // The same words on the other tab, or with more of the text in:
+        // stay by the one it was on.
+        let old = text == foundFor ? marks.current.map { marks.matches[$0] } : nil
+        foundFor = text
+        marks = FindMarks(matches: found, current: TranscriptFind.first(in: found, keeping: old, from: findFrom))
+    }
+
+    private func step(_ by: Int) {
+        guard let next = TranscriptFind.step(marks.current, by: by, of: marks.matches.count) else { return }
+        // The keyboard covers the player and half the text.
+        findFocused = false
+        marks.current = next
+        let match = marks.matches[next]
+        // Ready to be heard, unless something is playing already.
+        if !player.isPlaying {
+            where_.quietUntil = .now.addingTimeInterval(0.4)
+            player.seek(to: match.start, play: false)
+        }
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "\(next + 1) of \(marks.matches.count)"))
     }
 
     // MARK: - Content
@@ -355,7 +499,8 @@ struct TranscriptView: View {
             status(detail)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 4)
+        // The arrows Find puts here are taller than the tabs' names.
+        .padding(.top, finding ? 8 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.jBg)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { where_.header = $0 }
@@ -447,7 +592,7 @@ struct TranscriptView: View {
 
     private func tabs(_ detail: SessionDetail) -> [Tab] {
         if detail.isRecordOnly { return [.clean] }
-        return (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
+        return finding || (detail.highlights ?? []).isEmpty ? [.clean, .original] : [.clean, .original, .highlights]
     }
 
     /// The pages sit side by side, a screen apart, and slide together:
@@ -564,11 +709,16 @@ struct TranscriptView: View {
             HStack(spacing: 20) {
                 tabButton(String(localized: "Formatted"), selected: tab == .clean) { go(to: .clean) }
                 tabButton(String(localized: "Original"), selected: tab == .original) { go(to: .original) }
-                if marked > 0 {
+                if marked > 0, !finding {
                     tabButton(String(localized: "Highlights"), count: marked, selected: tab == .highlights) { go(to: .highlights) }
                 }
                 Spacer(minLength: 8)
-                if fillers > 0 {
+                if finding {
+                    // As tall as a tab's name, so the row doesn't grow.
+                    findCount
+                        .frame(height: 18)
+                        .padding(.bottom, 10)
+                } else if fillers > 0 {
                     // Only when it fits on one line beside the tabs.
                     ViewThatFits(in: .horizontal) {
                         Text(fillers == 1
@@ -776,6 +926,11 @@ struct TranscriptView: View {
             VStack(alignment: .leading, spacing: 0) {
                 TranscriptBody(
                     paragraphs: model.items, version: modelVersion, current: currentBlock(on: t),
+                    marks: finding && t == shown ? marks : FindMarks(),
+                    matchShown: { span in
+                        where_.followPausedUntil = .now.addingTimeInterval(4)
+                        reveal(span)
+                    },
                     play: { id in
                         reveal(id)
                         if let b = rows.first(where: { $0.id == id })?.block { player.seek(to: b.start) }
@@ -997,6 +1152,8 @@ struct TranscriptView: View {
         guard shown != .highlights, let block = currentBlock(on: shown, in: now) else { return }
         if seeked {
             // Moved by hand: always show where it went.
+            // Find moved it, and has its own word to show.
+            guard Date.now > where_.quietUntil else { return }
             where_.followPausedUntil = .distantPast
             reveal(block, quick: player.scrubTime != nil)
         } else if player.isPlaying, player.scrubTime == nil, Date.now > where_.followPausedUntil {
@@ -1026,6 +1183,10 @@ struct TranscriptView: View {
         weak var scrollView: UIScrollView?
         /// Playback doesn't scroll the page for a moment after a scroll by hand.
         var followPausedUntil = Date.distantPast
+        /// Top of the keyboard, while it's up.
+        var keyboardTop = CGFloat.infinity
+        /// The playhead was moved by Find, which does its own scrolling.
+        var quietUntil = Date.distantPast
         /// A paragraph to show once its page has been laid out.
         var pending: Int?
         /// The last paragraph scrolled to, and when: a scrub asks again
@@ -1062,6 +1223,20 @@ struct TranscriptView: View {
         } else {
             scroll.scrollTo(y: y)
         }
+    }
+
+    /// Scrolls a match to the upper part of the screen, unless it's in
+    /// view already, clear of the switch and the player or the keyboard.
+    private func reveal(_ span: TranscriptBodyView.Span) {
+        let top = where_.bodyTop + span.top
+        let bottom = where_.bodyTop + span.bottom
+        let upper = where_.headerBottom + 12
+        let lower = min(where_.playerTop, where_.keyboardTop) - 16
+        if top >= upper, bottom <= lower { return }
+        let pinnedUpper = where_.scrollTop + where_.header + 12
+        let target = pinnedUpper + max(0, (lower - pinnedUpper) * 0.3)
+        let y = min(max(where_.offset + top - target, where_.minOffset), where_.maxOffset)
+        withAnimation(.smooth(duration: 0.32)) { scroll.scrollTo(y: y) }
     }
 
     private func title(_ detail: SessionDetail) -> String {
