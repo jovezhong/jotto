@@ -404,7 +404,7 @@ final class Pipeline {
 
     /// Text Apple's model is still to format, for iOS's turn on power.
     private var hasFormatting: Bool {
-        !Cloud.writes && Editor.isAvailable && store.recordings.values.contains { willTidy($0) }
+        !Cloud.writes && Cloud.canWrite && store.recordings.values.contains { willTidy($0) }
     }
 
     func scheduleCatchUp() {
@@ -548,7 +548,7 @@ final class Pipeline {
     /// batch of paragraphs a request didn't stretch it: in the test, one
     /// batch of six and it was spent.
     private var canFormatUnseen: Bool {
-        Cloud.writes || (Editor.isAvailable && PlaceTracker.shared.isOnPower)
+        Cloud.canWrite && (Cloud.writes || PlaceTracker.shared.isOnPower)
     }
 
     /// Whether this recording's notice waits now: out of sight, kept
@@ -765,7 +765,7 @@ final class Pipeline {
             for b in blocks where clean[b.text] == nil { clean[b.text] = Cleanup.clean(b.text) }
             store.update(r.id, startedAt: r.startedAt) {
                 $0.clean = clean
-                $0.tidiedAt = nil
+                $0.tidyAgain()
             }
         }
         UserDefaults.standard.set(Self.layoutVersion, forKey: key)
@@ -865,7 +865,7 @@ final class Pipeline {
     /// Whether the on-device model will tidy this recording's text.
     private func willTidy(_ r: LocalRecording) -> Bool {
         !r.isRecordOnly && r.polishedAt != nil && r.tidiedAt == nil && r.imported == nil
-            && (Editor.isAvailable || Cloud.writes)
+            && Cloud.canWrite
     }
 
     /// Paragraphs tidied so far, for the transcript's status line.
@@ -900,7 +900,7 @@ final class Pipeline {
         // In front, not while the model asked for a pause; out of sight,
         // the one try for the notice goes regardless.
         let modelReady = modelNotBefore.map { $0 <= .now } ?? true
-        if Describer.isAvailable || Cloud.writes {
+        if Cloud.canWrite {
             // The on-device model is rate-limited in the background; a service isn't.
             let inFront = UIApplication.shared.applicationState != .background || Cloud.writes
             for r in all where r.polishedAt != nil && r.describedAt == nil && !r.titleByUser
@@ -1074,13 +1074,14 @@ final class Pipeline {
                 $0.polishedAt = .now
                 // Paragraphs formatted while it went on that changed since.
                 $0.tidy = $0.tidy?.filter { clean[$0.key] != nil }
+                if AppConfig.shared.writeWith == .off { $0.settleWithoutWriting() }
             }
             PhoneLog.shared.note("polished", id)
             // No title coming, or no time for one out of sight (the title
             // can follow in jotto; the notice can't wait): the notice goes now.
             let short = UIApplication.shared.applicationState == .background && !keptRunning
                 && UIApplication.shared.backgroundTimeRemaining < 20
-            if !(Describer.isAvailable || Cloud.writes) || r.titleByUser || short {
+            if !Cloud.canWrite || r.titleByUser || short {
                 notifyUnlessFormatting(id)
             }
 
@@ -1190,7 +1191,7 @@ final class Pipeline {
         defer { tidyingNow = nil }
         var pending = blocks.map(\.text).filter { store.recordings[id]?.tidy?[$0] == nil }
         while !pending.isEmpty {
-            guard let now = store.recordings[id], now.tidiedAt == nil, now.polishedAt != nil,
+            guard let now = store.recordings[id], willTidy(now),
                   UIApplication.shared.applicationState != .background || Cloud.writes || noticeWaits(now)
                     || (catchingUp && canFormatUnseen)
             else { return }

@@ -49,10 +49,32 @@ struct JobsTests {
         #expect(moved.write == .service)
     }
 
-    /// Writing is never off by itself, and a value this version doesn't
-    /// know falls back to what the old switch said.
-    @Test func writingIsNeverOff() {
-        #expect(AppConfig.sources(transcribeWith: "phone", writeWith: "off", usedOwnKey: true).write == .phone)
+    /// Transcript only: writing can be off on its own, and stays off.
+    @Test func writingCanBeOff() {
+        let moved = AppConfig.sources(transcribeWith: "phone", writeWith: "off", usedOwnKey: true)
+        #expect(moved.transcribe == .phone)
+        #expect(moved.write == .off)
+    }
+
+    /// One written out while it was off is finished, and a new layout of
+    /// its paragraphs doesn't hand it to a model later.
+    @Test func whatWasWrittenOutWithItOffStaysAsItIs() {
+        var r = LocalRecording(id: "a", startedAt: .now)
+        r.settleWithoutWriting()
+        r.tidyAgain()
+        #expect(r.tidiedAt != nil && r.describedAt != nil)
+    }
+
+    @Test func whatAModelTidiedIsTidiedAgainWhenLaidOutAnew() {
+        var r = LocalRecording(id: "a", startedAt: .now)
+        r.tidy = ["Um, hello.": "Hello."]
+        r.tidiedAt = .now
+        r.tidyAgain()
+        #expect(r.tidiedAt == nil)
+    }
+
+    /// A value this version doesn't know falls back to what the old switch said.
+    @Test func anUnknownValueFallsBack() {
         #expect(AppConfig.sources(transcribeWith: "elsewhere", writeWith: nil, usedOwnKey: true).transcribe == .service)
     }
 

@@ -49,6 +49,8 @@ struct TranscriptView: View {
     @FocusState private var titleFocused: Bool
     /// Find: the bar is up, what's typed, and what it found on the page shown.
     @State private var finding = false
+    /// How far the keyboard's top is above the player's, while it's up.
+    @State private var keyboardLift: CGFloat = 0
     @State private var findText = ""
     @State private var marks = FindMarks()
     /// The text the matches are for: a new one starts from where you were.
@@ -85,6 +87,11 @@ struct TranscriptView: View {
                         head(detail)
                             .padding(.horizontal, 20)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+                            // Out of the way while finding, however the page is scrolled.
+                            .frame(height: finding ? 0 : nil, alignment: .top)
+                            .clipped()
+                            .allowsHitTesting(!finding)
+                            .accessibilityHidden(finding)
                             .background { ScrollViewHook { where_.scrollView = $0 } }
                         Section {
                             pages(detail)
@@ -118,7 +125,7 @@ struct TranscriptView: View {
             .scrollDismissesKeyboard(finding ? .immediately : .automatic)
             .scrollDisabled(swiping)
             .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top > headHeight - 1
+                geo.contentOffset.y + geo.contentInsets.top > (finding ? 0 : headHeight) - 1
             } action: { _, now in pinned = now }
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geo in
                 where_.offset = geo.contentOffset.y
@@ -172,6 +179,17 @@ struct TranscriptView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
                         where_.playerTop = $0 + PlayerBar.lead
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if showsArrows {
+                            findArrows
+                                .padding(.trailing, 16)
+                                // Its foot 12 above the player.
+                                .alignmentGuide(.top) { $0[.bottom] + 12 - PlayerBar.lead }
+                                .offset(y: -keyboardLift)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.15), value: showsArrows)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -203,9 +221,11 @@ struct TranscriptView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
             where_.keyboardTop = frame.height > 0 && frame.minY < where_.playerTop ? frame.minY : .infinity
+            withAnimation(.smooth(duration: 0.25)) { keyboardLift = where_.keyboardTop.isFinite ? max(0, frame.height - PlayerBar.reach) : 0 }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             where_.keyboardTop = .infinity
+            withAnimation(.smooth(duration: 0.25)) { keyboardLift = 0 }
         }
         .task(id: FindKey(on: finding, text: findText, tab: shown, version: modelVersion)) { await find() }
         .sheet(isPresented: $pickingLanguages) { LanguageView() }
@@ -334,6 +354,9 @@ struct TranscriptView: View {
 
     /// Nothing to look through in a recording kept as audio, or before its
     /// first words are in.
+    /// A title is still to come from what was said.
+    private var willBeNamed: Bool { Cloud.canWrite && LocalStore.shared.recordings[id]?.describedAt == nil }
+
     private var canFind: Bool { detail.map { !$0.isRecordOnly && !$0.blocks.isEmpty } ?? false }
 
     /// The field Search on Days has, in the bar's place.
@@ -349,6 +372,7 @@ struct TranscriptView: View {
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                findCount
                 ClearButton(text: $findText) { findFocused = true }
                     .padding(.trailing, -6)
             }
@@ -364,24 +388,29 @@ struct TranscriptView: View {
         .frame(height: 52)
     }
 
-    /// "2 of 5" and the way to the next, where the fillers are counted.
+    /// "2 of 5", at the end of the field.
     @ViewBuilder
     private var findCount: some View {
         if TranscriptFind.needle(findText) != nil, foundFor == findText {
-            HStack(spacing: 6) {
-                Text(marks.current.map { String(localized: "\($0 + 1) of \(marks.matches.count)") } ?? String(localized: "No matches"))
-                    .font(.meta.monospacedDigit())
-                    .foregroundStyle(Color.jText3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if marks.matches.count > 1 {
-                    HStack(spacing: 6) {
-                        CircleIconButton(glyph: .up, label: String(localized: "Previous match"), size: 32) { step(-1) }
-                        CircleIconButton(glyph: .down, label: String(localized: "Next match"), size: 32) { step(1) }
-                    }
-                }
-            }
+            Text(marks.current.map { String(localized: "\($0 + 1) of \(marks.matches.count)") } ?? String(localized: "No matches"))
+                .font(.meta.monospacedDigit())
+                .foregroundStyle(Color.jText3)
+                .lineLimit(1)
+                .fixedSize()
         }
+    }
+
+    private var showsArrows: Bool { finding && marks.matches.count > 1 }
+
+    /// To the match before and after: by the thumb, over the player, or
+    /// over the keyboard while that's up.
+    private var findArrows: some View {
+        HStack(spacing: 4) {
+            CircleIconButton(glyph: .up, label: String(localized: "Previous match"), fill: .jSheetFill, size: 38) { step(-1) }
+            CircleIconButton(glyph: .down, label: String(localized: "Next match"), fill: .jSheetFill, size: 38) { step(1) }
+        }
+        .padding(5)
+        .playerPill()
     }
 
     private func startFinding() {
@@ -389,8 +418,9 @@ struct TranscriptView: View {
         findText = ""
         withAnimation(Self.editMotion) {
             finding = true
-            // The title steps out of the way: the words are what's looked through.
-            if where_.offset < headHeight { scroll.scrollTo(y: headHeight) }
+            // The title folds away. Scrolled past it, the page keeps the
+            // words being read in place by itself.
+            if where_.offset < headHeight { scroll.scrollTo(y: 0) }
         }
         findFocused = true
         // Highlights are pieces of Formatted: look through all of it.
@@ -399,7 +429,10 @@ struct TranscriptView: View {
 
     private func stopFinding() {
         findFocused = false
-        withAnimation(Self.editMotion) { finding = false }
+        withAnimation(Self.editMotion) {
+            finding = false
+            if where_.offset <= 1 { scroll.scrollTo(y: 0) }
+        }
         findText = ""
         foundFor = ""
         marks = FindMarks()
@@ -464,7 +497,7 @@ struct TranscriptView: View {
                         HStack(spacing: 6) {
                             GlyphView(glyph: .pen, color: .jText3).frame(width: 14, height: 14)
                             Text(detail.title == nil
-                                 ? (detail.isRecordOnly ? String(localized: "Tap to rename") : String(localized: "jotto names it once there is enough to go on"))
+                                 ? (detail.isRecordOnly || !willBeNamed ? String(localized: "Tap to rename") : String(localized: "jotto names it once there is enough to go on"))
                                  : detail.titleFromCalendar == true ? String(localized: "From your calendar · tap to rename")
                                  : String(localized: "Title by jotto · tap to rename"))
                         }
@@ -499,8 +532,7 @@ struct TranscriptView: View {
             status(detail)
         }
         .padding(.horizontal, 20)
-        // The arrows Find puts here are taller than the tabs' names.
-        .padding(.top, finding ? 8 : 4)
+        .padding(.top, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.jBg)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { where_.header = $0 }
@@ -713,12 +745,7 @@ struct TranscriptView: View {
                     tabButton(String(localized: "Highlights"), count: marked, selected: tab == .highlights) { go(to: .highlights) }
                 }
                 Spacer(minLength: 8)
-                if finding {
-                    // As tall as a tab's name, so the row doesn't grow.
-                    findCount
-                        .frame(height: 18)
-                        .padding(.bottom, 10)
-                } else if fillers > 0 {
+                if fillers > 0, !finding {
                     // Only when it fits on one line beside the tabs.
                     ViewThatFits(in: .horizontal) {
                         Text(fillers == 1
@@ -1231,7 +1258,8 @@ struct TranscriptView: View {
         let top = where_.bodyTop + span.top
         let bottom = where_.bodyTop + span.bottom
         let upper = where_.headerBottom + 12
-        let lower = min(where_.playerTop, where_.keyboardTop) - 16
+        // Clear of the arrows too, which stand on whichever is higher.
+        let lower = min(where_.playerTop, where_.keyboardTop) - (showsArrows ? 76 : 16)
         if top >= upper, bottom <= lower { return }
         let pinnedUpper = where_.scrollTop + where_.header + 12
         let target = pinnedUpper + max(0, (lower - pinnedUpper) * 0.3)
@@ -1396,6 +1424,8 @@ struct PlayerBar: View {
     let hasAudio: Bool
     /// Room above the pill, where the text fades out under it.
     static let lead: CGFloat = 28
+    /// From the bottom of the screen to the top of the pill.
+    static let reach: CGFloat = 34 + 62
 
     var body: some View {
 

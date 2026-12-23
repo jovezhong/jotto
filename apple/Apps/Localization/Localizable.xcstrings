@@ -1554,6 +1554,16 @@
         }
       }
     },
+    "Clear all days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除所有日期"
+          }
+        }
+      }
+    },
     "Clear instruction": {
       "localizations": {
         "zh-Hans": {
@@ -1620,16 +1630,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭"
-          }
-        }
-      }
-    },
-    "Closes the calendar": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭日历"
           }
         }
       }
@@ -5932,6 +5932,26 @@
         }
       }
     },
+    "Transcript only · no title or summary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅转写 · 不生成标题和摘要"
+          }
+        }
+      }
+    },
+    "Transcript only. New recordings go by their time of day, and only fillers like “um” are taken out.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅转写。新录音以录制时段命名，只去掉“嗯”这类语气词。"
+          }
+        }
+      }
+    },
     "Transcript.txt": {
       "localizations": {
         "zh-Hans": {
@@ -6118,6 +6138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用此模型"
+          }
+        }
+      }
+    },
+    "Uses these days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用这些日期"
           }
         }
       }

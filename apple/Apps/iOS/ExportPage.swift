@@ -15,6 +15,8 @@ struct ExportPage: View {
     @AppStorage("export.audio") private var audio = true
     @AppStorage("export.template") private var templateID = ""
     @State private var picking = false
+    /// The templates are open under their row.
+    @State private var choosing = false
     @State private var progress: Int?
     /// How many files this export makes, whatever is recorded meanwhile.
     @State private var total = 0
@@ -52,7 +54,7 @@ struct ExportPage: View {
         .background(Color.jBg)
         .toolbar(.hidden, for: .navigationBar)
         .drawer(isPresented: $picking) {
-            DatesPicker(selection: $days, marked: marked, earliest: items?.first?.startedAt) { picked(in: $0).count }
+            DatesPicker(days, marked: marked, earliest: items?.first?.startedAt) { picked(in: $0).count } done: { days = $0 }
         }
         .sheet(item: $made) { export in
             ActivityView(items: export.shareItems).presentationDetents([.medium, .large])
@@ -145,25 +147,17 @@ struct ExportPage: View {
             .padding(.vertical, 12)
 
             if transcripts {
-                Menu {
-                    Picker("Template", selection: Binding(get: { template.id.uuidString }, set: { templateID = $0 })) {
-                        ForEach(templates.all) { Text($0.displayName).tag($0.id.uuidString) }
+                ExpandRow(title: String(localized: "Template"), value: template.displayName, open: $choosing) {
+                    ForEach(Array(templates.all.enumerated()), id: \.element.id) { i, choice in
+                        ChoiceLine(name: choice.displayName, detail: choice.summary,
+                                   selected: choice.id == template.id, first: i == 0) {
+                            withAnimation(.smooth(duration: 0.26)) {
+                                templateID = choice.id.uuidString
+                                choosing = false
+                            }
+                        }
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Template").font(.reading).foregroundStyle(Color.jText)
-                        Spacer(minLength: 12)
-                        Text(template.displayName)
-                            .font(.scaled(15, .medium, relativeTo: .subheadline))
-                            .foregroundStyle(Color.jText2)
-                            .lineLimit(1)
-                        chevron("chevron.down")
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 52)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
 
             Toggle(isOn: $audio) {

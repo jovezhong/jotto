@@ -216,12 +216,12 @@ struct FlowCard: View {
         return Cloud.hears ? Cloud.sendsTo(.transcribe) : String(localized: "This iPhone")
     }
 
-    /// Nil when nothing is there to: no transcript, or this iPhone picked
+    /// Nil when nothing is there to: no transcript, turned off, or this iPhone picked
     /// and no Apple Intelligence on it.
     private var tidies: String? {
         if config.isRecordOnly { return nil }
         if Cloud.writes { return Cloud.sendsTo(.write) }
-        return Editor.isAvailable ? "Apple" : nil
+        return Cloud.canWrite ? "Apple" : nil
     }
 }
 

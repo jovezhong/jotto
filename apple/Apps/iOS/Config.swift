@@ -60,8 +60,8 @@ final class AppConfig {
     var transcribeWith: Source {
         didSet { UserDefaults.standard.set(transcribeWith.rawValue, forKey: "transcribeWith") }
     }
-    /// Who writes titles and tidies the text. Never `off`: with nothing
-    /// on this iPhone to do it, recordings keep the words as said.
+    /// Who writes titles and tidies the text. `off` is the transcript
+    /// only: no title or summary, and no model goes over the words.
     var writeWith: Source {
         didSet { UserDefaults.standard.set(writeWith.rawValue, forKey: "writeWith") }
     }
@@ -200,7 +200,7 @@ final class AppConfig {
         // to a service that can only hear.
         let transcribe = transcribeWith.flatMap(Source.init(rawValue:)) ?? (wasRecordOnly ? .off : fallback)
         let write = writeWith.flatMap(Source.init(rawValue:)) ?? (serviceWrites ? fallback : .phone)
-        return (transcribe, write == .off ? .phone : write)
+        return (transcribe, write)
     }
 
     /// The service and address that write, when none was ever saved: the

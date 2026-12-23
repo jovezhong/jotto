@@ -42,16 +42,28 @@ struct DayPicker: View {
 /// The same calendar for as many days as you like: tap one to add it or
 /// take it off, drag sideways across several, or take a whole month.
 struct DatesPicker: View {
-    @Binding var selection: Set<Date>
+    /// What's picked here, kept only with the button at the bottom:
+    /// closing the drawer any other way leaves the dates as they were.
+    @State private var selection: Set<Date>
     let marked: Set<Date>
     let earliest: Date?
     /// How many recordings are on the days picked.
     let recordings: (Set<Date>) -> Int
+    let done: (Set<Date>) -> Void
     @Environment(\.closeDrawer) private var closeDrawer
     @Environment(\.drawerBottomInset) private var bottomInset
     /// The day a drag began on, what was picked before it, and whether it
     /// adds or takes off.
     @State private var drag: (from: Date, before: Set<Date>, adds: Bool)?
+
+    init(_ picked: Set<Date>, marked: Set<Date>, earliest: Date?, recordings: @escaping (Set<Date>) -> Int,
+         done: @escaping (Set<Date>) -> Void) {
+        _selection = State(initialValue: picked)
+        self.marked = marked
+        self.earliest = earliest
+        self.recordings = recordings
+        self.done = done
+    }
 
     var body: some View {
         let months = Month.all(since: earliest)
@@ -67,8 +79,22 @@ struct DatesPicker: View {
                         .foregroundStyle(Color.jText3)
                 }
                 Spacer()
+                if !selection.isEmpty {
+                    Button { selection = [] } label: {
+                        Text("Clear")
+                            .font(.label)
+                            .foregroundStyle(Color.jText2)
+                            .frame(minHeight: 40)
+                            .padding(.horizontal, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear all days")
+                    .transition(.opacity)
+                }
                 CircleIconButton(glyph: .close, label: String(localized: "Close"), fill: .jSheetFill) { closeDrawer?() }
             }
+            .animation(.easeOut(duration: 0.15), value: selection.isEmpty)
             .padding(.horizontal, 20)
             .padding(.bottom, 10)
 
@@ -76,7 +102,7 @@ struct DatesPicker: View {
                 day(date)
             }
         }
-        .overlay(alignment: .bottom) { done }
+        .overlay(alignment: .bottom) { doneButton }
         .containerRelativeFrame(.vertical) { length, _ in (length * 0.78).rounded() }
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -137,20 +163,22 @@ struct DatesPicker: View {
         if next != selection { selection = next }
     }
 
-    private var done: some View {
+    private var doneButton: some View {
         let count = recordings(selection)
-        return Button { closeDrawer?() } label: {
+        return Button {
+            done(selection)
+            closeDrawer?()
+        } label: {
             Text(selection.isEmpty ? String(localized: "No days picked")
                  : "\(Format.plural(selection.count, .day)) · \(Format.plural(count, .recording))")
                 .font(.label)
-                .foregroundStyle(Color.jBg)
+                .foregroundStyle(selection.isEmpty ? Color.jText3 : Color.jBg)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(Color.jText, in: Capsule())
+                .background(selection.isEmpty ? Color.jSheetFill : Color.jText, in: Capsule())
         }
         .buttonStyle(.plain)
         .disabled(selection.isEmpty)
-        .opacity(selection.isEmpty ? 0.4 : 1)
-        .accessibilityHint("Closes the calendar")
+        .accessibilityHint("Uses these days")
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 12)

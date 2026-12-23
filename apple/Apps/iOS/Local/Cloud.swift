@@ -371,6 +371,9 @@ enum Cloud {
     /// text off: Settings says nothing is tidied then, so a recording
     /// transcribed on its own (its ⋯ menu) stays on this iPhone for both.
     @MainActor static var writes: Bool { uses(.write) && !config.isRecordOnly }
+    /// There is something to write titles and tidy with, a service or
+    /// Apple's model, and it hasn't been turned off.
+    @MainActor static var canWrite: Bool { config.writeWith != .off && (writes || Editor.isAvailable) }
 
     @MainActor static func key(for slot: ModelSlot) -> String? {
         // Read so views that show where audio goes redraw when one is
