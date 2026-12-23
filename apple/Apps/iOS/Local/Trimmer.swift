@@ -130,7 +130,9 @@ enum Trimmer {
         out.clean = Dictionary(blocks.map { ($0.text, r.clean[$0.text] ?? Cleanup.clean($0.text)) }) { first, _ in first }
         let tidy = r.tidy?.filter { key, _ in out.clean[key] != nil }
         out.tidy = tidy
-        out.tidiedAt = blocks.allSatisfy { tidy?[$0.text] != nil } ? r.tidiedAt : nil
+        out.tidiedAt = AppConfig.shared.isWritingOff
+            ? (r.tidiedAt ?? .now)
+            : (blocks.allSatisfy { tidy?[$0.text] != nil } ? r.tidiedAt : nil)
 
         out.title = r.title
         out.titleByUser = r.titleByUser

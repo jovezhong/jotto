@@ -4,9 +4,9 @@ import SwiftUI
 /// How recordings turn into text, one card for each of the two jobs:
 /// hearing the audio, and writing (tidying and titles). Each card's
 /// first row says who does the job: this iPhone, a service paid for
-/// with your own API key, or, for hearing, nobody (record only). The
-/// two are picked apart, since some services only hear and some only
-/// write. Keys stay in the Keychain.
+/// with your own API key, or nobody (record only for hearing; none for
+/// writing). The two are picked apart, since some services only hear and
+/// some only write. Keys stay in the Keychain.
 struct ProcessingView: View {
     typealias Slot = Cloud.ModelSlot
 
@@ -227,7 +227,7 @@ struct ProcessingView: View {
     /// Who does the job now, in its row.
     private func sourceValue(_ slot: Slot) -> String {
         switch source(slot) {
-        case .off: return String(localized: "Off")
+        case .off: return slot == .transcribe ? String(localized: "Off") : String(localized: "None")
         case .service: return Cloud.service(for: slot).name
         case .phone:
             guard slot == .transcribe else { return Editor.isAvailable ? "Apple" : String(localized: "Not on this iPhone") }
@@ -283,7 +283,7 @@ struct ProcessingView: View {
     }
 
     /// Tidying and titles: Apple's model on this iPhone, where it has
-    /// one, or a service that writes.
+    /// one, a service that writes, or none.
     @ViewBuilder
     private var writeChoices: some View {
         let source = source(.write)
@@ -297,6 +297,12 @@ struct ProcessingView: View {
             ChoiceLine(name: service.name, detail: Self.detail(service, for: .write),
                        selected: source == .service && Cloud.service(for: .write) == service,
                        underIcon: true) { pick(service, for: .write) }
+        }
+        ChoiceLine(name: String(localized: "None"),
+                   detail: String(localized: "Skip auto-generated titles and content formatting"),
+                   selected: source == .off, underIcon: true) {
+            setSource(.off, for: .write)
+            foldSoon(.source(.write))
         }
     }
 
@@ -589,7 +595,9 @@ struct ProcessingView: View {
             } else {
                 switch source(slot) {
                 case .off:
-                    note(String(localized: "Record only. To get a transcript of one recording later, open it and choose Transcribe."))
+                    note(slot == .transcribe
+                         ? String(localized: "Record only. To get a transcript of one recording later, open it and choose Transcribe.")
+                         : String(localized: "Skips auto-generated titles and content formatting. Recordings keep the words as said, without waiting for a model."))
                 case .phone:
                     note(slot == .transcribe ? String(localized: "Free. The audio stays on this iPhone.") : tidyNote)
                 case .service:

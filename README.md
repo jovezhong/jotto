@@ -68,7 +68,7 @@ jotto does two jobs with a recording, and each one is picked on its own in Setti
 | ElevenLabs | At ElevenLabs, with your own API key (the key needs its Speech to Text permission) | Scribe, which tells speakers apart. It only transcribes, so tidying is picked separately |
 | Off | Nowhere | Record only: keeping the audio, with no transcript or title |
 
-**Tidying and titles** are written on the iPhone by Apple Intelligence where it's available, or by a service with your own key: OpenRouter, or any OpenAI-compatible service.
+**Tidying and titles** are written on the iPhone by Apple Intelligence where it's available, by a service with your own key (OpenRouter, or any OpenAI-compatible service), or set to None to skip auto-generated titles and model formatting.
 
 The two jobs don't have to go to the same place. Speech can stay on the iPhone while a service writes the titles (handy on an iPhone without Apple Intelligence), or ElevenLabs can transcribe while OpenRouter tidies. A service that does both takes one key for both. From the App Store in China mainland the services are Alibaba Cloud Model Studio, SiliconFlow, or another service there.
 

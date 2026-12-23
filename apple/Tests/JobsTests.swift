@@ -49,11 +49,32 @@ struct JobsTests {
         #expect(moved.write == .service)
     }
 
-    /// Writing is never off by itself, and a value this version doesn't
+    /// Writing can be turned off (`None`), while a value this version doesn't
     /// know falls back to what the old switch said.
-    @Test func writingIsNeverOff() {
-        #expect(AppConfig.sources(transcribeWith: "phone", writeWith: "off", usedOwnKey: true).write == .phone)
+    @Test func writingCanBeOffAndUnknownFallsBack() {
+        #expect(AppConfig.sources(transcribeWith: "phone", writeWith: "off", usedOwnKey: true).write == .off)
+        #expect(AppConfig.sources(transcribeWith: "service", writeWith: "off", usedOwnKey: false).write == .off)
         #expect(AppConfig.sources(transcribeWith: "elsewhere", writeWith: nil, usedOwnKey: true).transcribe == .service)
+        #expect(AppConfig.sources(transcribeWith: "phone", writeWith: "elsewhere", usedOwnKey: true).write == .service)
+    }
+
+    /// With Tidying and titles set to None, neither on-device Apple Intelligence
+    /// nor a cloud service runs formatting or auto-generated titles.
+    @Test func writingOffSkipsPhoneAndCloud() {
+        #expect(!AppConfig.writesOnPhone(writeWith: .off, cloudWrites: false, onDeviceAvailable: true))
+        #expect(!AppConfig.willWrite(writeWith: .off, cloudWrites: false, onDeviceAvailable: true))
+        #expect(!AppConfig.willWrite(writeWith: .off, cloudWrites: true, onDeviceAvailable: true))
+
+        #expect(AppConfig.writesOnPhone(writeWith: .phone, cloudWrites: false, onDeviceAvailable: true))
+        #expect(AppConfig.willWrite(writeWith: .phone, cloudWrites: false, onDeviceAvailable: true))
+        #expect(!AppConfig.writesOnPhone(writeWith: .phone, cloudWrites: false, onDeviceAvailable: false))
+        #expect(!AppConfig.willWrite(writeWith: .phone, cloudWrites: false, onDeviceAvailable: false))
+
+        #expect(!AppConfig.writesOnPhone(writeWith: .service, cloudWrites: true, onDeviceAvailable: true))
+        #expect(AppConfig.willWrite(writeWith: .service, cloudWrites: true, onDeviceAvailable: false))
+        // Service picked without a working key yet: falls back to this iPhone while available.
+        #expect(AppConfig.writesOnPhone(writeWith: .service, cloudWrites: false, onDeviceAvailable: true))
+        #expect(AppConfig.willWrite(writeWith: .service, cloudWrites: false, onDeviceAvailable: true))
     }
 
     // MARK: Addresses

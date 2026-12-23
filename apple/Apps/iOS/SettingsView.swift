@@ -171,7 +171,7 @@ struct FlowCard: View {
                     FlowSteps(steps: [
                         .init(icon: .symbol("applewatch"), label: String(localized: "Records"), value: "Apple Watch"),
                         .init(icon: .symbol("iphone"), label: String(localized: "Transcribes"), value: transcribes, off: config.isRecordOnly),
-                        .init(icon: .symbol("text.alignleft"), label: String(localized: "Tidies and titles"), value: tidies ?? String(localized: "Off"), off: tidies == nil),
+                        .init(icon: .symbol("text.alignleft"), label: String(localized: "Tidies and titles"), value: tidies ?? tidiesOffLabel, off: tidies == nil),
                     ])
                     .padding(.top, 18)
                     .padding(.bottom, 18)
@@ -216,12 +216,16 @@ struct FlowCard: View {
         return Cloud.hears ? Cloud.sendsTo(.transcribe) : String(localized: "This iPhone")
     }
 
-    /// Nil when nothing is there to: no transcript, or this iPhone picked
-    /// and no Apple Intelligence on it.
+    /// Nil when nothing is there to: no transcript, tidying set to none,
+    /// or this iPhone picked and no Apple Intelligence on it.
     private var tidies: String? {
-        if config.isRecordOnly { return nil }
+        if config.isRecordOnly || config.isWritingOff { return nil }
         if Cloud.writes { return Cloud.sendsTo(.write) }
         return Editor.isAvailable ? "Apple" : nil
+    }
+
+    private var tidiesOffLabel: String {
+        !config.isRecordOnly && config.isWritingOff ? String(localized: "None") : String(localized: "Off")
     }
 }
 

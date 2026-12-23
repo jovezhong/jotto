@@ -319,8 +319,10 @@ struct TranscriptView: View {
                     Button { titleFocused = true } label: {
                         HStack(spacing: 6) {
                             GlyphView(glyph: .pen, color: .jText3).frame(width: 14, height: 14)
+                            let noAutoTitle = detail.isRecordOnly || !Pipeline.shared.canDescribe
+                                || LocalStore.shared.recordings[detail.id]?.describedAt != nil
                             Text(detail.title == nil
-                                 ? (detail.isRecordOnly ? String(localized: "Tap to rename") : String(localized: "jotto names it once there is enough to go on"))
+                                 ? (noAutoTitle ? String(localized: "Tap to rename") : String(localized: "jotto names it once there is enough to go on"))
                                  : detail.titleFromCalendar == true ? String(localized: "From your calendar · tap to rename")
                                  : String(localized: "Title by jotto · tap to rename"))
                         }

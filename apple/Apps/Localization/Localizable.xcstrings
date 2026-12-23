@@ -3094,6 +3094,16 @@
         }
       }
     },
+    "None": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        }
+      }
+    },
     "Not allowed": {
       "localizations": {
         "zh-Hans": {
@@ -4530,6 +4540,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "从 %@ 开始 · 按住圆点停止录音"
+          }
+        }
+      }
+    },
+    "Skip auto-generated titles and content formatting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过自动拟标题和整理内容"
+          }
+        }
+      }
+    },
+    "Skips auto-generated titles and content formatting. Recordings keep the words as said, without waiting for a model.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过自动拟标题和整理内容。转写文本保留原话，无需等待模型处理。"
           }
         }
       }

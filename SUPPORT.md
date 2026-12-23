@@ -32,7 +32,7 @@ Yes. In Settings → Processing → Speech to text, choose Off. Recordings are s
 Yes. Turn on Settings → Calendar. A recording made during an event on your calendar is called what the event is called, from the moment it starts; the title jotto writes from the words is still offered when you tap the title to rename. jotto asks for full calendar access because that is the only kind iOS has for reading events. Event names are read on your iPhone, all-day events and ones you declined are skipped, and jotto never changes your calendar.
 
 **My recordings have a time for a name instead of a title.**
-Titles and the tidier formatting are written by Apple Intelligence on your iPhone. Where it isn't available or is turned off, jotto names a recording by its time and cleans the text up by rule. A service can write them instead, with your own key, while the speech still stays on your iPhone: Settings → Processing → Tidying and titles. You can rename any recording by tapping its title.
+Titles and the tidier formatting are written by Apple Intelligence on your iPhone. Where it isn't available, is turned off, or Tidying and titles is set to None, jotto names a recording by its time and cleans the text up by rule. A service can write them instead, with your own key, while the speech still stays on your iPhone: Settings → Processing → Tidying and titles. You can rename any recording by tapping its title.
 
 **It gets words wrong when I mix languages.**
 Apple's speech model works best when a recording stays in one language. In Settings → Processing → Speech to text you can download Qwen3-ASR, which hears many languages, even switching within one recording, or use your own API key.

@@ -60,8 +60,8 @@ final class AppConfig {
     var transcribeWith: Source {
         didSet { UserDefaults.standard.set(transcribeWith.rawValue, forKey: "transcribeWith") }
     }
-    /// Who writes titles and tidies the text. Never `off`: with nothing
-    /// on this iPhone to do it, recordings keep the words as said.
+    /// Who writes titles and tidies the text. `off` skips auto-generated
+    /// titles and model formatting: recordings keep the words as said.
     var writeWith: Source {
         didSet { UserDefaults.standard.set(writeWith.rawValue, forKey: "writeWith") }
     }
@@ -76,6 +76,8 @@ final class AppConfig {
     var usesQwen: Bool { speechModel == .qwen && SpeechPack.shared.isReady }
     /// Record only: no transcription, no title from text, just the audio.
     var isRecordOnly: Bool { transcribeWith == .off }
+    /// Tidying and titles are off: skip auto-generated titles and model formatting.
+    var isWritingOff: Bool { writeWith == .off }
 
     /// Bumped when a service's key is saved or removed. The Keychain
     /// can't be observed, and what Settings says about processing
@@ -200,7 +202,18 @@ final class AppConfig {
         // to a service that can only hear.
         let transcribe = transcribeWith.flatMap(Source.init(rawValue:)) ?? (wasRecordOnly ? .off : fallback)
         let write = writeWith.flatMap(Source.init(rawValue:)) ?? (serviceWrites ? fallback : .phone)
-        return (transcribe, write == .off ? .phone : write)
+        return (transcribe, write)
+    }
+
+    /// Whether tidying and titles run on this iPhone: not turned off, not
+    /// handled by a working service, and with Apple Intelligence available.
+    nonisolated static func writesOnPhone(writeWith: Source, cloudWrites: Bool, onDeviceAvailable: Bool) -> Bool {
+        writeWith != .off && !cloudWrites && onDeviceAvailable
+    }
+
+    /// Whether tidying and titles will run at all, on this iPhone or a service.
+    nonisolated static func willWrite(writeWith: Source, cloudWrites: Bool, onDeviceAvailable: Bool) -> Bool {
+        writeWith != .off && (cloudWrites || onDeviceAvailable)
     }
 
     /// The service and address that write, when none was ever saved: the
