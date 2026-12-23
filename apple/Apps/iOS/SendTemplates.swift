@@ -209,7 +209,7 @@ enum Composer {
             .joined(separator: " · ")
         out += md ? "_\(meta)_\n\n" : "\(meta)\n\n"
         for (detail, title) in details.sorted(by: { $0.detail.startedAt < $1.detail.startedAt }) {
-            let name = "\(Format.time(detail.startedAt)) · \(title)"
+            let name = "\(Format.plainTime(detail.startedAt)) · \(title)"
             out += md ? "## \(name)\n\n" : "\(name)\n"
             out += body(detail, with: template, marksHighlights: marksHighlights, headings: 3, showsTime: false)
         }
@@ -228,7 +228,7 @@ enum Composer {
                              headings: Int, showsTime: Bool = true) -> String {
         let md = template.format == .markdown
         var out = ""
-        var meta = showsTime ? [Format.weekdayDayMonth(detail.startedAt), Format.time(detail.startedAt)] : []
+        var meta = showsTime ? [Format.weekdayDayMonth(detail.startedAt), Format.plainTime(detail.startedAt)] : []
         if let end = detail.endedAt { meta.append(Format.length(end.timeIntervalSince(detail.startedAt))) }
         if !meta.isEmpty {
             out += md ? "_\(meta.joined(separator: " · "))_\n\n" : "\(meta.joined(separator: " · "))\n\n"

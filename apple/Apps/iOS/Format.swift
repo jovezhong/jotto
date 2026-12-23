@@ -1,7 +1,7 @@
 import Foundation
 
 /// How times and lengths read across the app: "46 min", "1 h 12 min",
-/// clock times in 24 h, offsets as "0:23" or "1:02:03".
+/// clock times as the iPhone shows them, offsets as "0:23" or "1:02:03".
 enum Format {
     static func length(_ seconds: TimeInterval) -> String {
         let minutes = max(0, Int((seconds / 60).rounded()))
@@ -19,9 +19,15 @@ enum Format {
             : String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    /// Wall-clock time of day, "10:00".
-    static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    /// Wall-clock time of day, by the iPhone's own setting: "8:30 PM" or "20:30".
+    static func time(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+    }
+
+    /// The same for a file: with a plain space before "PM", where the
+    /// system puts a narrow one that a search for "8:30 PM" would miss.
+    static func plainTime(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        time(date, locale: locale).replacing("\u{202F}", with: " ")
     }
 
     /// "31 Oct"
